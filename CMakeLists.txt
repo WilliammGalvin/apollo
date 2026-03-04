@@ -5,5 +5,5 @@ project(apollo C CXX)
 add_subdirectory(lib/core)
 add_subdirectory(lib/connectors/kasa)
 
-add_executable(apollo_test test/main.c)
-target_link_libraries(apollo_test PRIVATE apollo_kasa apollo_core)
+add_executable(apollo interpreter/src/main.cpp)
+target_link_libraries(apollo PRIVATE apollo_kasa apollo_core)
