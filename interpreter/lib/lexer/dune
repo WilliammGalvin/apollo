@@ -1,0 +1,5 @@
+(library
+ (name sun_lexer)
+ (libraries sedlex sun_parser)
+ (preprocess
+  (pps sedlex.ppx)))

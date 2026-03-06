@@ -1,9 +1,5 @@
 #pragma once
 
-#ifdef __cplusplus
-extern "C" {
-#endif
-
 typedef enum {
   APOLLO_OK = 0,
   APOLLO_ERR_CONNECT = -1,
@@ -34,7 +30,3 @@ apollo_status_t apollo_light_brightness(apollo_light_t *light, int brightness);
 apollo_status_t apollo_light_hsv(apollo_light_t *light, int hue, int sat,
                                  int val);
 apollo_status_t apollo_light_color_temp(apollo_light_t *light, int temp);
-
-#ifdef __cplusplus
-}
-#endif

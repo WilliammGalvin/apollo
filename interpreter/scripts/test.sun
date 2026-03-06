@@ -1,0 +1,26 @@
+% Test file for Apollo DSL
+#device LightA [ "10.88.111.62", 9999, "kasa" ] 
+
+main:
+  log "Starting script..."
+  LightA off
+  wait 1s
+
+  LightA on
+  log "Turning light on"
+  wait 1s
+
+  LightA brightness 50
+  log "Dimming light"
+  wait 1s
+
+  LightA brightness 100
+  LightA hsv 240 100 100
+  log "Changing colour"
+  wait 1s
+
+  lightA temp 3500 
+  log "Changing temp"
+  wait 1s
+  
+  log "Complete"

@@ -1,0 +1,8 @@
+(library
+ (name sun_parser)
+ (libraries menhirLib)
+ (preprocess
+  (pps ppx_deriving.show)))
+
+(menhir
+ (modules parser))
