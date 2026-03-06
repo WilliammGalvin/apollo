@@ -1,9 +1,5 @@
-type device = {
-  name : string;
-  host : string;
-  port : int;
-  connector : string;
-} [@@deriving show]
+type device = { name : string; host : string; port : int; connector : string }
+[@@deriving show]
 
 type expr =
   | Log of string
@@ -13,11 +9,8 @@ type expr =
   | DeviceBrightness of string * int
   | DeviceHsv of string * int * int * int
   | DeviceTemp of string * int
-  [@@deriving show]
+[@@deriving show]
 
 type block = expr list [@@deriving show]
+type program = { devices : device list; main : block } [@@deriving show]
 
-type program = {
-  devices : device list;
-  main : block;
-} [@@deriving show]

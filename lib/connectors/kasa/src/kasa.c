@@ -1,4 +1,5 @@
 #include "apollo/kasa.h"
+#include "apollo/registry.h"
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -48,4 +49,8 @@ apollo_connector_t *kasa_connector_new(void) {
   c->build_hsv = kasa_build_hsv;
   c->build_color_temp = kasa_build_color_temp;
   return c;
+}
+
+__attribute__((constructor)) static void kasa_register(void) {
+  apollo_register_connector("kasa", kasa_connector_new);
 }
