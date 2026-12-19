@@ -1,191 +1,194 @@
+<div align="center">
+
 # Apollo
 
-Apollo is a smart-light control project built around a C lighting core,
-pluggable drivers, a Go HTTP API, an OCaml interpreter for the `Sun` lighting
-script language, a `sun-lsp` language server, and a dashboard. The layered
-restructure described in `docs/superpowers/plans/2026-12-18-apollo-overhaul.md`
-(drivers → C interface → OCaml/TypeScript APIs → apps) has landed; see
-`AGENTS.md` for contributor rules and `docs/sun-language.md` for the canonical
-Sun spec (`@` directives, `start:` entry).
+Control smart lights with Sun scripts, an HTTP API, and a dashboard.
 
-## What’s in the repo
+Apollo has one small C core. Sun scripts, the HTTP API, the dashboard,
+and your editor all go through that core, and a driver decides whether
+a command reaches a bulb or is only printed.
 
-- `lib/core`: shared C library for light control and connector registration.
-- `lib/drivers/kasa`: TP-Link Kasa driver (legacy port 9999 behaviour only).
-- `lib/drivers/debug`: debug driver that prints commands instead of sending them.
-- `lib/ocaml`: reusable OCaml API (`Apollo` module) over `libapollo.so`.
-- `apps/server`: Go HTTP server (`/api/on`, `/api/off`, `/api/brightness`,
-  `/api/hsv`, `/api/temp`).
-- `apps/interpreter`: OCaml interpreter for Sun; finite debug examples under
-  `apps/interpreter/examples/`.
-- `apps/lsp`: `sun-lsp` language server (diagnostics, hover, completion,
-  definition, document symbols) over stdio JSON-RPC.
-- `lib/typescript`: `@apollo/typescript` HTTP client library
-  (`createApolloClient`, `ApolloError`).
-- `apps/dashboard`: React+Vite dashboard consuming `@apollo/typescript`
-  (replaces the deleted Next.js `web/` app).
-- `editors/{vscode,nvim}`: Sun highlighting and LSP client support mirroring
-  `docs/sun-language.md`.
+[Documentation](docs/intro.md) &nbsp; [Sun language reference](docs/sun-language.md) &nbsp; [Changelog](CHANGELOG.md) &nbsp; [License](LICENSE.md)
 
-## Architecture
+</div>
 
-Layering is strict: **drivers → C interface → OCaml/TypeScript API →
-apps**. Apps must not duplicate FFI, endpoint, or driver logic.
+---
 
-The C layer (`lib/core`) defines an `apollo_light_t` plus a connector
-interface. Drivers register themselves under a name such as `kasa` or `debug`,
-and the core library uses them to build and send light commands. New hardware
-is a new driver under `lib/drivers/<name>/`; core and callers stay unchanged
-(see `lib/drivers/README.md` for the driver contract).
+A Sun scene looks like this (shortened from
+[`finite.sun`](apps/interpreter/examples/finite.sun)):
 
-Above the C interface sit two APIs over the same library: an OCaml API
-(`lib/ocaml`, module `Apollo`) for OCaml consumers, and a Go server
-(`apps/server`) fronting the C API over HTTP for the TypeScript API
-(`lib/typescript`), which the React+Vite dashboard (`apps/dashboard`)
-consumes. Browsers use the TypeScript API — they cannot call `libapollo.so`
-directly.
-
-The Sun interpreter (`apps/interpreter`) and the language server (`apps/lsp`)
-share one OCaml frontend (lexer, parser, AST with source ranges, semantic
-checker `Sun_check`); editor support lives in `editors/{vscode,nvim}`.
-
-## Prerequisites
-
-- CMake 3.20+
-- A C compiler toolchain
-- Go 1.22+
-- OCaml with `dune` and `menhir` (e.g. an opam switch:
-  `eval $(opam env --switch=apollo)`)
-- Node.js 20+ and npm
-
-## Build
-
-Build the native libraries, the OCaml interpreter, and `sun-lsp` from the
-repository root:
-
-```bash
-make build
+```sun
+@device A [ "127.0.0.1", 9999, "debug" ]
+@color warm = rgb 255 180 80
+@group all = [A, B]
+start:
+  all on
+  A hsv warm
+  wait 500ms
+  loop 3:
+    A brightness 80
+    wait 0s
+  all off
 ```
 
-This runs CMake for the C libraries and `dune build` for the interpreter and
-the language server.
+Declare your devices, colors, and groups, then write one `start:` block
+of commands. The interpreter runs them in order. With the debug driver,
+each command is printed instead of sent, so you can run the example
+with no bulb attached.
 
-Run the test suites (C build, `dune test`, the Go server tests, and the
-TypeScript client tests — run `npm install` at the repo root first) with:
+## Quick start
+
+You need CMake 3.20+, a C compiler toolchain, Go 1.22+, OCaml with
+`dune` and `menhir` (for example `eval $(opam env --switch=apollo)`),
+and Node.js 20+ with npm.
+
+From the repository root:
 
 ```bash
-make test
+npm install   # install the npm workspaces once
+make build    # C libraries, the Sun interpreter, and sun-lsp
+make test     # build, then run every test suite
+make run      # run the example scene (prints commands, sends none)
 ```
 
-## Run
+No test and no step above needs a physical bulb: they all use the
+debug driver.
 
-Run the OCaml interpreter demo from the repository root:
-
-```bash
-make run
-```
-
-This executes the interpreter against the finite debug-driver example at
-`apps/interpreter/examples/finite.sun` and expects the shared libraries to be
-present in `build/`. To run your own script, use the built binary (it is not
-installed on `PATH` by `make build`, and needs `build/` on `LD_LIBRARY_PATH`
-to find `libapollo.so`, as `make run` sets it):
+Run a scene of your own with the built binary. `make build` does not
+put it on your `PATH`, and it needs `build/` on `LD_LIBRARY_PATH` to
+find `libapollo.so`:
 
 ```bash
 LD_LIBRARY_PATH=build _build/default/apps/interpreter/bin/main.exe <file.sun>
 ```
 
-If you have put a `sun` binary on `PATH` yourself, `sun <file.sun>` is the
-same command. Checker/parse errors exit 1 before any device is contacted; a
-missing script argument exits 2 with usage.
+Checker and parse errors exit `1` before any device is contacted. A
+missing script argument exits `2` and prints usage.
 
-Run the Go API server:
-
-```bash
-make server
-```
-
-The server listens on `:8080` and initializes a light named `lighta`.
-
-## LSP and editors
-
-`sun-lsp` (built by `make build`) speaks stdio JSON-RPC and provides
-diagnostics (`source="sun"`, from the same `Sun_check` the interpreter uses),
-hover, completion, definition, and document symbols. Editor support:
-
-- VS Code: the extension in `editors/vscode` spawns the binary named by the
-  `sun.lsp.path` setting (default `"sun-lsp"` on `PATH`); grammar in
-  `editors/vscode/syntaxes/sun.tmLanguage.json`.
-- Neovim: put `editors/nvim` on `runtimepath` for highlighting and load
-  `editors/nvim/lsp.lua` for the built-in LSP client snippet — see
-  `editors/nvim/README.md`.
-
-## Frontend
-
-The dashboard is the React+Vite app in `apps/dashboard`, consuming the
-TypeScript API in `lib/typescript` (`@apollo/typescript`, a root npm
-workspace alongside `@apollo/dashboard`). Install once at the repo root,
-then start the dashboard:
+## Run the server and dashboard
 
 ```bash
-npm install
-npm run dev -w @apollo/dashboard
+make server                                # Go HTTP API on :8080, light "lighta"
+npm run dev -w @apollo/dashboard           # dashboard in a second terminal
 ```
 
-By default, the page expects the API server at `http://localhost:8080/api`;
-set `VITE_APOLLO_API_URL` to override it.
+Plain `make server` uses the Kasa driver, for use with a real bulb.
+Prefix the command with `APOLLO_SERVER_DRIVER=debug` to print commands
+instead. The dashboard expects the API at
+`http://localhost:8080/api` unless you set `VITE_APOLLO_API_URL`.
 
-### Documentation site
+## What is in the repo
 
-The Docusaurus documentation site (`@apollo/docs`, in `apps/docs`) is a
-root npm workspace alongside the dashboard and TypeScript client. Install
-once at the repo root, then run it locally or build it:
+| Component | Path | What it does |
+|---|---|---|
+| C core | `lib/core` | The shared light contract (`apollo_light_t`) and driver registry |
+| Kasa driver | `lib/drivers/kasa` | Sends commands to TP-Link bulbs (legacy port 9999 only) |
+| Debug driver | `lib/drivers/debug` | Prints commands instead of sending them |
+| OCaml API | `lib/ocaml` | Call the C library from OCaml without touching ctypes |
+| Go server | `apps/server` | The C API over HTTP (`/api/on`, `/api/off`, and more) |
+| TypeScript client | `lib/typescript` | Browser-safe HTTP client (`createApolloClient`, `ApolloError`) |
+| Dashboard | `apps/dashboard` | React and Vite app built on the TypeScript client |
+| Sun interpreter | `apps/interpreter` | Runs Sun scenes; examples in `apps/interpreter/examples/` |
+| Language server | `apps/lsp` | `sun-lsp`: diagnostics, hover, completion, definition, symbols |
+| Editor support | `editors/{vscode,nvim}` | Highlighting and LSP clients for VS Code and Neovim |
+| Documentation | `docs/` | Every documentation page, including the Sun spec |
+
+## How it works
+
+**drivers → C interface → OCaml and TypeScript APIs → apps**
+
+Apps talk to the APIs, the APIs talk to the C core, and drivers do the
+hardware-specific work at the bottom. Drivers register themselves under
+a name such as `kasa` or `debug`, and the core routes each command to
+the registered driver. To support new hardware, add a driver under
+`lib/drivers/<name>/`: the core and every app stay unchanged. See the
+[driver contract](lib/drivers/README.md) and
+[Architecture](docs/architecture.md).
+
+Two APIs sit over the same library. OCaml programs call it directly
+through `lib/ocaml`. Browsers cannot load `libapollo.so`, so web apps
+go through the Go server and the TypeScript client instead.
+
+The Sun interpreter and `sun-lsp` share one OCaml frontend (lexer,
+parser, and the `Sun_check` checker), so an error in your editor is the
+error the interpreter would report.
+
+## HTTP API
+
+The Go server listens on `:8080`. Leave `name` out and it uses the
+default light, `lighta`.
+
+| Endpoint | Success (`200`) |
+|---|---|
+| `GET /api/on?name=<device>` | `{"status":"on"}` |
+| `GET /api/off?name=<device>` | `{"status":"off"}` |
+| `GET /api/brightness?name=<device>&v=<0-100>` | `{"status":"brightness <v>"}` |
+| `GET /api/hsv?name=<device>&h=<0-360>&s=<0-100>&v=<0-100>` | `{"status":"hsv <h> <s> <v>"}` |
+| `GET /api/temp?name=<device>&t=<1800-10000>` | `{"status":"temp <t>"}` |
+
+Errors come back as `{"error":"…"}`:
+
+- `400` when a numeric value is missing, not an integer, or out of
+  range. The server never substitutes `0` for a value you did not send.
+- `404` (`unknown device`) when the name does not match a known light.
+- `502` (`device command failed`) when the device command itself fails.
+
+`t` for `/api/temp` must be an integer from 1800 to 10000. Command
+details and the TypeScript client are on the [APIs page](docs/apis.md).
+
+## Editors
+
+`sun-lsp` speaks JSON-RPC over stdio and is built by `make build`. It
+reports diagnostics from the same `Sun_check` the interpreter uses,
+plus hover, completion, definition, and document symbols.
+
+- **VS Code:** the extension in `editors/vscode` starts the binary named
+  by `sun.lsp.path` (default `"sun-lsp"` on your `PATH`). See the
+  [VS Code extension README](editors/vscode/README.md).
+- **Neovim:** add `editors/nvim` to your `runtimepath` for highlighting
+  of `*.sun` files, and load `editors/nvim/lsp.lua` for the LSP client.
+  Details are in the [Neovim README](editors/nvim/README.md).
+
+## Documentation
+
+The documentation site (`@apollo/docs`) lives in `apps/docs`; its pages
+live in `docs/` and are served by a single docs instance under `/docs/`.
 
 ```bash
-npm install
-npm run start -w @apollo/docs
-npm run build -w @apollo/docs
+npm run start -w @apollo/docs   # run the site locally
+npm run build -w @apollo/docs   # build it
 ```
 
-The site's pages — the authored guides and the canonical Sun spec —
-live in one tree in `docs/` and are served by a single docs instance
-under `/docs/` (the spec at `/docs/sun-language`). The spec file stays
-at `docs/sun-language.md` and remains the reference for Sun's grammar
-and ranges.
+Start with the [documentation home page](docs/intro.md), the
+[Quickstart](docs/quickstart.md), or
+[Write Sun scenes](docs/sun-examples.md). The exact grammar, ranges,
+and execution rules for Sun are in the
+[Sun language reference](docs/sun-language.md), which stays at
+`docs/sun-language.md` in this repo.
 
-## API
+## Commands
 
-The Go server in `apps/server` exposes these endpoints. The paths, query
-contract, success shapes, and default device are preserved; validation is
-enforced (`400` on missing/non-integer/out-of-range numeric params, `404`
-on an unknown device, `502` when the native device command fails):
+| Command | What it does |
+|---|---|
+| `make build` | Build the C libraries, interpreter, and `sun-lsp` |
+| `make test` | Build, then run the OCaml, Go, and TypeScript tests |
+| `make run` | Run the finite debug-driver example scene |
+| `make server` | Start the Go HTTP server on `:8080` |
+| `make clean` | Remove the native build output and interpreter artifacts |
+| `npm run dev -w @apollo/dashboard` | Start the dashboard |
+| `npm run start -w @apollo/docs` | Run the documentation site locally |
 
-- `GET /api/on?name=<device>` → `200 {"status":"on"}`
-- `GET /api/off?name=<device>` → `200 {"status":"off"}`
-- `GET /api/brightness?name=<device>&v=<0-100>` → `200 {"status":"brightness <v>"}`
-- `GET /api/hsv?name=<device>&h=<0-360>&s=<0-100>&v=<0-100>` → `200 {"status":"hsv <h> <s> <v>"}`
-- `GET /api/temp?name=<device>&t=<1800-10000>` → `200 {"status":"temp <t>"}` (`t` must be an integer from 1800 to 10000)
-
-Error bodies are `{"error":"…"}` (`unknown device` for `404`,
-`device command failed` for `502`).
-
-If `name` is omitted, the server defaults to `lighta`. For hardware-free
-testing, `APOLLO_SERVER_DRIVER=debug make server` selects the debug driver
-instead of the default Kasa driver for `lighta`.
+Run `npm install` at the repo root first. It installs the
+`@apollo/typescript`, `@apollo/dashboard`, and `@apollo/docs`
+workspaces together.
 
 ## Release
 
-All packages are versioned `1.0.0-beta.1` (root npm workspace,
-`@apollo/typescript`, `@apollo/dashboard`, `@apollo/docs`, and the opam
-package); the VS Code extension uses numeric `1.0.0`.
+All packages are versioned `1.0.0-beta.1`, except the VS Code
+extension, which uses `1.0.0`. The first release is a GitHub
+prerelease with built artifacts attached (native libraries, `sun`,
+`sun-lsp`, and dashboard and docs builds). CI runs the C, Go, OCaml,
+and Node suites on pushes and pull requests. The release checklist is
+in [CHANGELOG.md](CHANGELOG.md).
 
-The first release, `v1.0.0-beta.1`, is published as a GitHub prerelease with
-built artifacts attached (native libraries, `sun`, `sun-lsp`, dashboard and
-docs builds). CI (`.github/workflows/ci.yml`) runs the C, Go, OCaml, and
-Node suites on pushes and pull requests. The release checklist lives in
-`CHANGELOG.md` under “Release checklist”.
-
-## Notes
-
-- The debug driver is useful for local development because it logs commands instead of talking to hardware.
-- `make clean` removes the native build output and cleans the interpreter build artifacts.
+Apollo is MIT licensed. See [LICENSE.md](LICENSE.md).
