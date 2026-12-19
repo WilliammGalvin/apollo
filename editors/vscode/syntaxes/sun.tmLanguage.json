@@ -1,0 +1,87 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Sun",
+  "scopeName": "source.sun",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#directive" },
+    { "include": "#entry" },
+    { "include": "#loop" },
+    { "include": "#duration" },
+    { "include": "#command-keyword" },
+    { "include": "#inf-keyword" },
+    { "include": "#rgb-keyword" },
+    { "include": "#integer" },
+    { "include": "#identifier" },
+    { "include": "#punctuation" }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.percent.sun",
+      "match": "%.*$"
+    },
+    "string": {
+      "name": "string.quoted.double.sun",
+      "begin": "\"",
+      "end": "\"",
+      "patterns": [
+        {
+          "name": "constant.character.escape.sun",
+          "match": "\\\\."
+        }
+      ]
+    },
+    "directive": {
+      "match": "@(device|color|group)\\b",
+      "captures": {
+        "0": { "name": "keyword.control.directive.sun" }
+      }
+    },
+    "entry": {
+      "match": "\\b(start)(\\s*)(:)",
+      "captures": {
+        "1": { "name": "keyword.control.sun" },
+        "3": { "name": "punctuation.definition.block.sun" }
+      }
+    },
+    "loop": {
+      "match": "\\bloop\\b",
+      "name": "keyword.control.loop.sun"
+    },
+    "duration": {
+      "match": "\\b(\\d+)((?:ms|s|m))\\b",
+      "captures": {
+        "0": { "name": "constant.numeric.duration.sun" },
+        "1": { "name": "constant.numeric.sun" },
+        "2": { "name": "constant.other.unit.sun" }
+      }
+    },
+    "command-keyword": {
+      "match": "\\b(on|off|brightness|hsv|temp|wait|log)\\b",
+      "captures": {
+        "1": { "name": "keyword.other.command.sun" }
+      }
+    },
+    "inf-keyword": {
+      "match": "\\binf\\b",
+      "name": "constant.language.inf.sun"
+    },
+    "rgb-keyword": {
+      "match": "\\brgb\\b",
+      "name": "keyword.other.rgb.sun"
+    },
+    "integer": {
+      "match": "\\b\\d+\\b",
+      "name": "constant.numeric.integer.sun"
+    },
+    "identifier": {
+      "match": "\\b[A-Za-z_][A-Za-z0-9_]*\\b",
+      "name": "variable.other.sun"
+    },
+    "punctuation": {
+      "match": "[\\[\\],=:]+",
+      "name": "punctuation.sun"
+    }
+  }
+}

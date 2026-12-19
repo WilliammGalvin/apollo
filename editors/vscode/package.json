@@ -1,0 +1,36 @@
+{
+  "name": "apollo-sun",
+  "displayName": "Sun (Apollo)",
+  "description": "Sun language highlighting for Apollo scene scripts.",
+  "version": "0.1.0",
+  "publisher": "apollo",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "sun",
+        "aliases": [
+          "Sun",
+          "sun"
+        ],
+        "extensions": [
+          ".sun"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "sun",
+        "scopeName": "source.sun",
+        "path": "./syntaxes/sun.tmLanguage.json"
+      }
+    ]
+  }
+}
