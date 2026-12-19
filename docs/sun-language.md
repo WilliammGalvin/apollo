@@ -1,17 +1,18 @@
-# Sun language
+---
+id: sun-language
+title: Sun language reference
+slug: /sun-language
+---
 
-Sun is Apollo's small scene-runner language for smart lights. A Sun program
-declares devices, colours, and groups, then runs one sequential `start:`
-block of light commands, waits, and loops.
+# Sun language reference
 
-This document is the canonical spec for the target (overhaul) syntax. It is
-implemented by the later overhaul tasks (shared lexer/parser/checker,
-evaluator, `sun-lsp`, and editor highlighting all mirror this file). The
-interpreter grammar migrated to the syntax below in overhaul Task 4
-(breaking change; see `CHANGELOG.md` and
-`docs/superpowers/plans/2026-12-18-apollo-overhaul.md`, Tasks 3–4). Open
-questions that are not yet decided by the project owner are listed at the
-end and must not be silently invented by implementers.
+Sun is Apollo's scene language for smart lights. A program declares
+devices, colors, and groups, then runs one `start:` block of light
+commands, waits, and loops, in order.
+
+Use this page for the exact rules: what text the lexer accepts, what
+grammar a program must follow, which values are in range, and what
+execution does.
 
 ## Example
 
@@ -36,31 +37,25 @@ start:
 
 | Kind | Forms | Notes |
 |---|---|---|
-| Directives | `@device`, `@color`, `@group` | `@` introduces a declaration. Declarations appear before `start:`. |
-| Entry keyword | `start:` | Canonical program entry; exactly one `start:` block per program. (`main:` is the old syntax; see Open Decisions.) |
-| Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb` | Command words and loop/colour keywords. |
-| Durations | `<integer><unit>` where unit is `ms`, `s`, or `m` (e.g. `500ms`, `5s`, `1m`) | A unit is required; a bare integer after `wait` is invalid. Durations are normalized to milliseconds internally. |
-| Integers | Non-negative decimal literals in declarations and commands; loop counts are non-negative | Range-checked by the semantic checker (below). |
-| Strings | Double-quoted, e.g. `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. Backslash escapes (Q5, decided). |
-| Identifiers | Device, colour, and group names, e.g. `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and significant (Q3, decided). |
+| Directives | `@device`, `@color`, `@group` | `@` starts a declaration. Declarations come before `start:`. |
+| Entry keyword | `start:` | Exactly one `start:` block per program. |
+| Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb` | Command words and loop and color keywords. |
+| Durations | `<integer><unit>`, where the unit is `ms`, `s`, or `m` (for example `500ms`, `5s`, `1m`) | A unit is required. A bare integer after `wait` is invalid. Durations are converted to milliseconds. |
+| Integers | Non-negative decimal literals in declarations and commands; loop counts are non-negative | Range-checked after parsing; see Validation ranges. |
+| Strings | Double-quoted, for example `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. See the escape rules under Lexical grammar. |
+| Identifiers | Device, color, and group names, for example `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and matters, so `A` and `a` are different names. |
 | Comments | `%` to end of line | Line comments only. |
-| Punctuation | `[` `]` `,` `=` `:` | Brackets/commas in device and group declarations; `=` in `@color`/`@group`; `:` after `start:` and `loop …:`. |
-| Indentation | Leading spaces group block statements | Loop bodies are indented blocks. Tabs indent Python-style, expanded to the next multiple-of-8 column (Q4, decided). |
+| Punctuation | `[` `]` `,` `=` `:` | Brackets and commas in device and group declarations; `=` in `@color` and `@group`; `:` after `start:` and `loop …:`. |
+| Indentation | Leading spaces group block statements | Loop bodies are indented blocks. A tab advances to the next multiple-of-8 column. |
 
-Old-syntax tokens (`#device`, `#color`, `main:`) are no longer accepted:
-the overhaul migration (Task 4) replaced them with the `@` directives and
-`start:` (no `main:` alias unless Q6 selects one).
+The old spellings `#device`, `#color`, and `main:` are not accepted.
 
 ## Formal grammar
 
-This section is normative. It formalizes the grammar the implementation
-already follows (`apps/interpreter/lib/lexer/lexer.ml` and
-`apps/interpreter/lib/parser/parser.mly`); open decisions Q1\u2013Q15 were
-settled by the owner on 2026-12-19 and are recorded under Decisions
-below. The grammar has two levels:
-lexical rules (characters to tokens, including indentation) and syntactic
-rules (tokens to programs, in EBNF). Range limits and name rules are
-static constraints, checked after parsing (Validation ranges).
+Sun has two levels. Lexical rules turn characters into tokens,
+including indentation. Syntactic rules turn tokens into a program.
+Range limits and name rules are checked after parsing; see Validation
+ranges and the static constraints below.
 
 ### Lexical grammar
 
@@ -84,43 +79,41 @@ INT         := digit+
 IDENT       := word-char+        (classified as below)
 ```
 
-Classification of a maximal `word-char+` run, in order: a run of digits
-only is an `INT`; digits followed by `ms`, `s`, or `m` (and nothing else)
-is a `DURATION`, normalized to milliseconds (`n` = `n` ms,
-`n"s"` = `n * 1000` ms, `n"m"` = `n * 60000` ms); a run matching a keyword
-above case-insensitively is that keyword token; anything else is an
-`IDENT`. Consequences that follow from these rules (each verified against
-the implementation): `120min` is a single `IDENT`, not a duration;
-identifiers may start with a digit, `_`, or `.` (e.g. `my.light`); keyword
-recognition is case-insensitive (`START`, `Brightness` are keywords) while
-identifier case is preserved and significant (`A` and `a` are different
-names). Keyword case handling is Q3 (decided: case-insensitive
-keywords, case-preserved identifiers).
+A maximal run of `word-char` characters is classified in this order: a
+run of digits only is an `INT`; digits followed by `ms`, `s`, or `m`
+(and nothing else) is a `DURATION`, converted to milliseconds
+(`n` = `n` ms, `n"s"` = `n * 1000` ms, `n"m"` = `n * 60000` ms); a run
+matching a keyword, case-insensitively, is that keyword; anything else
+is an `IDENT`.
 
-`STRING` supports the backslash escapes `\"`, `\\`, `\n`, `\t`, and
-`\r` (Q5, decided); any other escaped character is a lexer error. Strings
-are single-line: a literal newline before the closing quote is an
+That classification means a few things in practice:
+`120min` is a single `IDENT`, not a duration; identifiers may start
+with a digit, `_`, or `.` (for example `my.light`); keyword case does
+not matter (`START` and `Brightness` are keywords), but identifier
+case is preserved and significant (`A` and `a` are different names).
+
+Strings support the backslash escapes `\"`, `\\`, `\n`, `\t`, and
+`\r`. Any other escaped character is a lexer error. Strings are
+single-line: a literal newline before the closing quote is an
 unterminated-string error.
 
-Indentation is significant and Python-style. The block structure is
-recovered from leading whitespace: increasing the indentation of a
-non-blank line emits a newline plus an indent marker, decreasing it emits
-dedent markers, and equal indentation emits a newline. `start:` and
-`loop ...:` headers must be followed by a more-indented block. Tabs
-count as indentation (Q4, decided): a tab advances the indentation
-count to the next multiple of 8 (Python's tabsize), wherever it appears
-in leading whitespace.
+Indentation is significant and Python-style. The block structure comes
+from leading whitespace: increasing the indentation of a non-blank
+line emits a newline plus an indent marker, decreasing it emits dedent
+markers, and equal indentation emits a newline. `start:` and
+`loop ...:` headers must be followed by a more-indented block. A tab
+in leading whitespace advances the indentation count to the next
+multiple of 8, wherever it appears.
 
-Any other character is a lexer error (decided). In particular there is
-no negative literal: `-` is unexpected, and old-syntax `#` directives are
-rejected by the lexer. Tabs and carriage returns between tokens are
-whitespace and are skipped.
+Any other character is a lexer error. There is no negative literal:
+`-` is unexpected, and old-syntax `#` directives are rejected. Tabs
+and carriage returns between tokens are whitespace and are skipped.
 
 ### Syntactic grammar
 
 Terminals in quotes are tokens; `eol` is the end-of-line boundary
-(including any indent/dedent markers). Declarations and statements are
-line-oriented; blank lines may appear between them.
+(including any indent or dedent markers). Declarations and statements
+are line-oriented; blank lines may appear between them.
 
 ```text
 program        := { declaration } start-block
@@ -143,41 +136,32 @@ statement      := "log" STRING
 target         := IDENT
 ```
 
-At the token level this is exactly the implemented grammar: a program is
-zero or more declarations, then `start` `:` newline indent, a non-empty
-block, dedent, and end of input. A block (the `start:` body and every
-loop body) must contain at least one statement.
+In words: a program is zero or more declarations, then one `start:`,
+a non-empty indented block, and the end of input. The same applies to
+every loop body: a block must contain at least one statement.
 
-Static constraints (enforced by the shared checker, not the grammar):
+Static constraints, enforced by the shared checker rather than the
+grammar:
 
 - Device and group names share one target namespace: no duplicates
-  within it. Colour names form a separate namespace: no duplicate colour
-  names, but a colour may share its name with a device or group.
-- Every target, group member, and named colour must be declared
-  somewhere in the program (declaration order is not significant).
-- Group members are devices declared in the program — groups are flat;
+  within it. Color names form a separate namespace: no duplicate color
+  names, but a color may share its name with a device or group.
+- Every target, group member, and named color must be declared
+  somewhere in the program. Declaration order is not significant.
+- Group members are devices declared in the program. Groups are flat;
   a group name is not a valid member.
-- Driver names in `@device` must be in the known set {`"kasa"`,
-  `"debug"`} (Q9, decided: static validation).
-- Numeric ranges as listed in Validation ranges below. Colour
-  temperature is 1800–10000 (Q1).
+- Driver names in `@device` must be `kasa` or `debug`.
+- Numeric ranges are as listed under Validation ranges. Color
+  temperature is 1800–10000.
 
-Facts:
-
-- Declarations (`@device` / `@color` / `@group`) precede the single
-  `start:` block. Declaration order among themselves is not significant.
-- Targets are device names or flat-group names (groups contain devices, not
-  other groups).
-- Durations require an explicit unit (`ms`, `s`, `m`).
-- Loops take a non-negative integer count or `inf`, and nest by indentation.
-- RGB (`rgb R G B`) is canonical for `@color` declarations; a named colour
-  used in `hsv` converts RGB→HSV at command time. Numeric `hsv` takes three
-  integers directly.
+`@color` declarations use `rgb R G B`. A named color used in `hsv`
+converts RGB→HSV when the command runs. A numeric `hsv` command takes
+three integers directly.
 
 ## Validation ranges
 
-Enforced by the shared semantic checker before any device is contacted.
-A program that fails checking must never reach a device.
+The shared semantic checker enforces these ranges before any device is
+contacted. A program that fails checking never reaches a device.
 
 | Value | Range |
 |---|---|
@@ -187,71 +171,73 @@ A program that fails checking must never reach a device.
 | Saturation / value (HSV) | 0–100 |
 | Device port | 1–65535 |
 | Loop count | ≥ 0 (or `inf`) |
-| Colour temperature | 1800–10000 (Q1) |
+| Color temperature | 1800–10000 |
 
-Checker rules beyond ranges: no duplicate device/group names (one target
-namespace), no duplicate colour names (a separate namespace), every
-referenced device/group/colour must be declared, groups must reference
-declared devices. Driver-name validation uses a static known list
-{`"kasa"`, `"debug"`} (Q9, decided).
+Beyond ranges, the checker rejects duplicate device or group names
+(one target namespace) and duplicate color names (a separate
+namespace). Every referenced device, group, and color must be
+declared, groups must reference declared devices, and driver names
+must be `kasa` or `debug`.
 
 ## Execution semantics
 
-- Execution is strictly sequential: statements run top to bottom, one at a
-  time. There is no parallelism.
-- A group command expands to its member devices at command time, in group
-  declaration order.
-- `wait <duration>` pauses for that duration (normalized to ms).
-- `loop <n>:` repeats its indented block `n` times (`loop 0:` never runs its
-  body); `loop inf:` repeats until the program is interrupted.
-- `log "<text>"` emits a log/message line and changes no device.
-- Semantic (checker) errors are fatal before execution: the interpreter
-  reports them and exits non-zero; the language server publishes the same
-  diagnostics (range, message, severity Error, `source="sun"`).
-- Native/device failures during execution are errors, not silent successes.
-  A group command aborts on the first failing member, naming the
-  device (Q8, decided).
+- Statements run top to bottom, one at a time. There is no parallelism.
+- A group command expands to its member devices at command time, in
+  group declaration order.
+- `wait <duration>` pauses for that duration, converted to
+  milliseconds.
+- `loop <n>:` repeats its indented block `n` times. `loop 0:` never
+  runs its body. `loop inf:` repeats until the program is interrupted.
+  Loops nest by indentation.
+- `log "<text>"` prints its text and changes no device.
+- Checker errors stop the program before it runs: the interpreter
+  reports them and exits non-zero; the language server publishes the
+  same diagnostics (range, message, severity Error, `source="sun"`).
+- Device failures during execution are errors, not silent successes.
+  A group command aborts on the first failing member and names the
+  device.
 
-## Non-goals (explicit)
+## Non-goals
 
-Sun v1 is a scene runner, not a general-purpose language. The following are
-**not** part of Sun and require a spec amendment here before implementation:
+Sun v1 is a scene runner, not a general-purpose language. The
+following are not part of Sun, and each needs a change to this page
+before it can be implemented:
 
-- Scheduling (no daemon, timers-as-triggers, or cron-like scenes)
-- REPL / interactive mode
+- Scheduling (no daemon, timers as triggers, or cron-like scenes)
+- REPL or interactive mode
 - Variables and expressions (no assignment, arithmetic, or computed values)
 - Conditionals (`if`/`else`, sensors, device-state reads)
-- Parallel blocks / concurrency
+- Parallel blocks or concurrency
 - Named scenes, fades, composite durations (`1m30s`), and `sun --check`
-  (post-v1 candidates, listed in the overhaul plan)
 
 ## Decisions (Q1–Q15)
 
-All overhaul-plan questions Q1–Q15 are decided (owner decisions,
-2026-12-19). Changing any of them is a spec amendment:
+These points are settled. Changing one means changing this page first,
+so the language, the tools, and this reference stay in step.
 
-- **Q1** Colour temperature: 1800–10000.
-- **Q2** RGB→HSV: round half up for saturation/value; hue in [0, 360)
-  with 360 mapping to 0.
-- **Q3** Case: keywords case-insensitive; identifier case preserved and
-  significant.
-- **Q4** Tabs: Python-style — a tab in leading whitespace advances to the
-  next multiple-of-8 column.
-- **Q5** String escapes: `\"`, `\\`, `\n`, `\t`, `\r` only; strings are
-  single-line.
+- **Q1** Color temperature: 1800–10000.
+- **Q2** RGB→HSV: round half up for saturation and value; hue in
+  [0, 360), with 360 mapping to 0.
+- **Q3** Case: keywords case-insensitive; identifier case preserved
+  and significant.
+- **Q4** Tabs: Python-style: a tab in leading whitespace advances to
+  the next multiple-of-8 column.
+- **Q5** String escapes: `\"`, `\\`, `\n`, `\t`, `\r` only; strings
+  are single-line.
 - **Q6** No `main:` alias; `start:` only.
-- **Q7** Durations: no fixed cap; literals/automatic normalization that
-  would overflow the implementation integer are rejected.
+- **Q7** Durations: no fixed cap; literals or automatic normalization
+  that would overflow the implementation integer are rejected.
 - **Q8** Group partial failure: abort on the first failing member,
   naming the device.
-- **Q9** Unknown drivers: static validation against {`"kasa"`, `"debug"`}.
+- **Q9** Unknown drivers: static validation against `kasa` and
+  `debug`.
 - **Q10** Configuration: literal declarations in the script only (v1);
-  external configuration would be a post-v1 amendment.
+  external configuration would be a post-v1 change.
 - **Q11** CLI: `sun <file.sun>`; no `--check` mode in v1.
 - **Q12** npm: root workspaces, `@apollo/<name>` packages.
 - **Q13** Dashboard API URL: `VITE_APOLLO_API_URL`, else
   `http://localhost:8080/api`.
 - **Q14** License holder: William Galvin (2026), MIT.
-- **Q15** HTTP validation: `400` on missing/non-integer/out-of-range
-  numeric params, `404` on unknown device, `502` on native device-command
-  failure.
+- **Q15** HTTP validation: `400` on missing, non-integer, or
+  out-of-range numeric params; `404` on unknown device; `502` on
+  native device-command failure.

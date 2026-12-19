@@ -1,5 +1,5 @@
 /**
- * Apollo docs theme — "paper & ink, but it knows it's paper & ink".
+ * Apollo docs theme: "paper & ink, but it knows it's paper & ink".
  * Infima token values verbatim from the Branding & Theming section of
  * docs/superpowers/plans/2026-12-19-docusaurus-site.md.
  * No webfonts: serif system stack for display headings, system sans body.
@@ -122,7 +122,11 @@
 
 /* The dark-styled footer keeps our ink ground in both modes (the preset
    otherwise substitutes its own blue-gray). */
-.footer {
+.footer,
+.footer--dark {
+  /* Infima redefines this variable on .footer--dark itself (slate), so
+     pinning only the :root token is not enough; set it here too. */
+  --ifm-footer-background-color: #1c1917;
   background-color: var(--ifm-footer-background-color);
 }
 
@@ -140,6 +144,291 @@
 
 [data-theme='dark'] .navbar__search-input::placeholder {
   color: #a8a29e;
+}
+
+/*
+ * Homepage (src/pages/index.tsx): direction A, "Interpreter". The hero
+ * shows a real Sun scene beside the output `make run` prints for it.
+ * Sans headline here only; docs pages keep the serif heading font.
+ * Values reuse the theme tokens above (ink #1c1917, amber #92400e /
+ * #f59e0b, paper #faf6ef) so both color modes stay on-system.
+ */
+.apollo-home {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0 1.5rem;
+}
+
+.apollo-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  gap: 3rem;
+  align-items: center;
+  padding: 3.5rem 0 3rem;
+}
+
+.apollo-home-copy h1 {
+  font-family: var(--ifm-font-family-base);
+  font-size: 2.6rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+  margin: 0 0 1rem;
+  text-wrap: balance;
+}
+
+.apollo-home-lede {
+  font-size: 1.12rem;
+  color: var(--ifm-font-color-secondary);
+  max-width: 34rem;
+  margin: 0 0 1.75rem;
+}
+
+.apollo-home-lede code {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.92em;
+  color: var(--ifm-font-color-base);
+}
+
+.apollo-home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  align-items: center;
+}
+
+.apollo-home-primary {
+  display: inline-block;
+  background: #92400e;
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 0.7rem 1.4rem;
+  border-radius: 999px;
+  min-height: 44px;
+}
+
+.apollo-home-primary:hover {
+  color: #fff;
+  text-decoration: none;
+}
+
+[data-theme='dark'] .apollo-home-primary {
+  background: #f59e0b;
+  color: #1c1917;
+}
+
+[data-theme='dark'] .apollo-home-primary:hover {
+  color: #1c1917;
+}
+
+.apollo-home-secondary {
+  font-weight: 600;
+  color: var(--ifm-font-color-base);
+  text-underline-offset: 4px;
+}
+
+.apollo-home-secondary:hover {
+  color: var(--ifm-font-color-base);
+}
+
+.apollo-home-figure {
+  margin: 0;
+  min-width: 0;
+}
+
+.apollo-home-window {
+  background: #1c1917;
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 20px 40px rgba(28, 25, 23, 0.18);
+}
+
+[data-theme='dark'] .apollo-home-window {
+  background: #282a36;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+}
+
+.apollo-home-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid #292524;
+}
+
+[data-theme='dark'] .apollo-home-window-bar {
+  border-bottom-color: #343746;
+}
+
+.apollo-home-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #44403c;
+  flex-shrink: 0;
+}
+
+.apollo-home-dot-on {
+  background: #fbbf24;
+}
+
+.apollo-home-window-name {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  color: #a8a29e;
+  margin-inline-start: 0.5rem;
+}
+
+.apollo-home-window-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.15fr);
+}
+
+.apollo-home-pane {
+  padding: 1.1rem 0.9rem;
+  min-width: 0;
+}
+
+.apollo-home-pane + .apollo-home-pane {
+  border-inline-start: 1px solid #292524;
+}
+
+[data-theme='dark'] .apollo-home-pane + .apollo-home-pane {
+  border-inline-start-color: #343746;
+}
+
+.apollo-home-pane h2 {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #a8a29e;
+  margin: 0 0 0.7rem;
+}
+
+.apollo-home-pane pre {
+  margin: 0;
+  background: transparent;
+  font-size: 0.75rem;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+
+.apollo-home-pane pre code {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.75rem;
+  color: #faf6ef;
+  background: transparent;
+}
+
+.apollo-home-window .tok-k {
+  color: #fbbf24;
+}
+
+.apollo-home-window .tok-s {
+  color: #fcd34d;
+}
+
+.apollo-home-out-log {
+  color: #fcd34d;
+}
+
+.apollo-home-out-dim {
+  color: #a8a29e;
+}
+
+.apollo-home-caption {
+  font-size: 0.9rem;
+  color: var(--ifm-font-color-secondary);
+  margin-top: 0.8rem;
+}
+
+.apollo-home-paths {
+  border-top: 1px solid var(--apollo-hairline);
+  padding: 2rem 0 3.5rem;
+}
+
+.apollo-home-paths h2 {
+  font-family: var(--ifm-font-family-base);
+  font-size: 1.25rem;
+  margin: 0 0 1rem;
+}
+
+.apollo-home-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.apollo-home-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  gap: 1rem;
+  align-items: baseline;
+  padding: 1rem 0;
+  border-top: 1px solid var(--apollo-hairline);
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+
+.apollo-home-rows li:last-child .apollo-home-row {
+  border-bottom: 1px solid var(--apollo-hairline);
+}
+
+.apollo-home-row:hover {
+  color: var(--ifm-font-color-base);
+  text-decoration: none;
+}
+
+.apollo-home-row:focus-visible,
+.apollo-home-primary:focus-visible,
+.apollo-home-secondary:focus-visible {
+  outline: 2px solid var(--ifm-color-primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.apollo-home-row-text {
+  color: var(--ifm-font-color-secondary);
+}
+
+.apollo-home-row-go {
+  font-weight: 600;
+  color: #92400e;
+  white-space: nowrap;
+}
+
+[data-theme='dark'] .apollo-home-row-go {
+  color: #fbbf24;
+}
+
+@media (max-width: 900px) {
+  .apollo-home-hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2rem;
+  }
+
+  .apollo-home-copy h1 {
+    font-size: 2.1rem;
+  }
+
+  .apollo-home-window-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apollo-home-pane + .apollo-home-pane {
+    border-inline-start: 0;
+    border-top: 1px solid #292524;
+  }
+
+  [data-theme='dark'] .apollo-home-pane + .apollo-home-pane {
+    border-top-color: #343746;
+  }
+
+  .apollo-home-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.25rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

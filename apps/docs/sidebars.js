@@ -4,39 +4,39 @@
 const sidebars = {
   docsSidebar: [
     {
-      type: 'doc',
-      id: 'intro',
-      label: 'Welcome',
+      type: 'category',
+      label: 'Getting started',
+      link: null,
+      collapsed: false,
+      items: [
+        {type: 'doc', id: 'intro', label: 'Apollo overview'},
+        {type: 'doc', id: 'quickstart', label: 'Quickstart'},
+      ],
     },
     {
-      type: 'doc',
-      id: 'quickstart',
-      label: 'Quickstart',
+      type: 'category',
+      label: 'Sun',
+      link: null,
+      collapsed: false,
+      items: [
+        {type: 'doc', id: 'sun-examples', label: 'Write Sun scenes'},
+        {
+          type: 'doc',
+          id: 'sun-language',
+          label: 'Sun language reference',
+        },
+      ],
     },
     {
-      type: 'doc',
-      id: 'sun-examples',
-      label: 'Sun in practice',
-    },
-    {
-      type: 'doc',
-      id: 'architecture',
-      label: 'Architecture',
-    },
-    {
-      type: 'doc',
-      id: 'apis',
-      label: 'APIs',
-    },
-    {
-      type: 'doc',
-      id: 'editors',
-      label: 'Editors and LSP',
-    },
-    {
-      type: 'doc',
-      id: 'decisions',
-      label: 'Decisions',
+      type: 'category',
+      label: 'Under the hood',
+      link: null,
+      collapsed: false,
+      items: [
+        {type: 'doc', id: 'architecture', label: 'Architecture'},
+        {type: 'doc', id: 'apis', label: 'APIs'},
+        {type: 'doc', id: 'editors', label: 'Editors and LSP'},
+      ],
     },
   ],
 };

@@ -34,8 +34,26 @@ const config: Config = {
       '@docusaurus/preset-classic',
       {
         docs: {
+          // One docs tree for the whole site: the authored pages and
+          // the canonical Sun spec (docs/sun-language.md) live side by
+          // side in the repo-root docs/ directory. `include` lists
+          // exactly those pages so docs/superpowers/ (plans and specs
+          // for contributors) is never published.
+          path: '../../docs',
           routeBasePath: 'docs',
+          include: [
+            'intro.md',
+            'quickstart.md',
+            'sun-examples.md',
+            'sun-language.md',
+            'architecture.md',
+            'apis.md',
+            'editors.md',
+          ],
+          exclude: ['superpowers/**'],
           sidebarPath: './sidebars.js',
+          editUrl: ({docPath}: {docPath: string}) =>
+            `https://github.com/WilliammGalvin/apollo/blob/main/docs/${docPath}`,
         },
         blog: false,
         theme: {
@@ -51,24 +69,14 @@ const config: Config = {
       {
         hashed: true,
         indexBlog: false,
+        // Pages live in the repo-root docs/ tree (see preset docs.path).
+        docsDir: '../../docs',
+        docsRouteBasePath: 'docs',
       },
     ],
   ],
 
-  plugins: [
-    [
-      '@docusaurus/plugin-content-docs',
-      {
-        id: 'spec',
-        path: '../../docs',
-        routeBasePath: 'spec',
-        include: ['sun-language.md'],
-        sidebarPath: './sidebarsSpec.js',
-        editUrl: ({docPath}: {docPath: string}) =>
-          `https://github.com/WilliammGalvin/apollo/blob/main/docs/${docPath}`,
-      },
-    ],
-  ],
+  plugins: [],
 
   themeConfig: {
     // Code highlighting must follow the paper/ink theme: a light theme in
@@ -97,7 +105,6 @@ const config: Config = {
           label: 'Docs',
           position: 'left',
         },
-        {to: '/spec/sun-language', label: 'Sun spec', position: 'left'},
       ],
     },
     footer: {
@@ -107,7 +114,7 @@ const config: Config = {
           title: 'Docs',
           items: [
             {
-              label: 'Introduction',
+              label: 'Apollo overview',
               to: '/docs/intro',
             },
             {
@@ -115,16 +122,24 @@ const config: Config = {
               to: '/docs/quickstart',
             },
             {
-              label: 'Sun in practice',
+              label: 'Write Sun scenes',
               to: '/docs/sun-examples',
+            },
+            {
+              label: 'Sun language reference',
+              to: '/docs/sun-language',
+            },
+            {
+              label: 'Architecture',
+              to: '/docs/architecture',
             },
             {
               label: 'APIs',
               to: '/docs/apis',
             },
             {
-              label: 'Sun language spec',
-              to: '/spec/sun-language',
+              label: 'Editors and LSP',
+              to: '/docs/editors',
             },
           ],
         },

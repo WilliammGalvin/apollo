@@ -147,9 +147,11 @@ npm run start -w @apollo/docs
 npm run build -w @apollo/docs
 ```
 
-`docs/sun-language.md` remains the canonical Sun spec; the site serves it
-verbatim at `/spec/sun-language` and authored pages link to it rather than
-restating it.
+The site's pages — the authored guides and the canonical Sun spec —
+live in one tree in `docs/` and are served by a single docs instance
+under `/docs/` (the spec at `/docs/sun-language`). The spec file stays
+at `docs/sun-language.md` and remains the reference for Sun's grammar
+and ranges.
 
 ## API
 

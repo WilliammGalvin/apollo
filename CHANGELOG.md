@@ -9,6 +9,13 @@ VS Code extension, which uses numeric `1.0.0`.
 
 ### Changed
 
+- Documentation site: the authored pages and the Sun spec now live in one
+  tree in `docs/` and are served by a single docs instance under `/docs/`
+  (spec at `/docs/sun-language`, replacing `/spec/sun-language`; the old
+  URL redirects). Page copy was rewritten: provenance disclaimers,
+  "go deeper" boilerplate, and inline decision labels were removed, and
+  terminology was unified. The spec keeps the same grammar, ranges, and
+  Q1–Q15 decisions.
 - Owner decisions Q1–Q15 settled (2026-12-19), recorded in the Sun spec:
   colour temperature is now enforced as 1800–10000 in the Sun checker,
   the Go server (`400` outside the range), the TypeScript client, and the

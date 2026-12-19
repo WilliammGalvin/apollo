@@ -4,153 +4,167 @@ import Link from '@docusaurus/Link';
 
 const entries = [
   {
-    numeral: '01',
-    title: 'Start using Apollo',
+    title: 'Quickstart',
     to: '/docs/quickstart',
-    text: 'Install, build, and run the finite debug example — no physical bulb required, the debug driver prints what it would have sent.',
+    text: 'Install, build, and run the example scene with no bulb.',
+    go: 'Start building',
   },
   {
-    numeral: '02',
-    title: 'See a Sun scene',
-    to: '/docs/sun-examples',
-    text: 'Declare a device, a colour, and a group, then write one start: block. The walkthrough uses the repo\u2019s own examples; the Sun spec governs every detail.',
-    specTo: '/spec/sun-language',
-    specLabel: 'Read the Sun spec',
+    title: 'Sun language reference',
+    to: '/docs/sun-language',
+    text: 'Grammar, tokens, ranges, and execution rules.',
+    go: 'Look up the rules',
   },
   {
-    numeral: '03',
-    title: 'How it fits together',
-    to: '/docs/architecture',
-    text: 'Drivers \u2192 C interface \u2192 OCaml/TypeScript APIs \u2192 apps. One driver contract at the bottom, several friendly front doors on top.',
+    title: 'APIs',
+    to: '/docs/apis',
+    text: 'Five HTTP endpoints and the TypeScript client.',
+    go: 'See the endpoints',
   },
 ];
+
+// The full apps/interpreter/examples/finite.sun scene (comment lines
+// omitted) and the exact output of `make run` on it.
+const outputLines = [
+  'finite example',
+  '[DEBUG] 127.0.0.1:9999 -> light on',
+  '[DEBUG] 127.0.0.1:9999 -> light on',
+  '[DEBUG] 127.0.0.1:9999 -> hsv 34 69 100',
+  '[DEBUG] 127.0.0.1:9999 -> hsv 120 100 100',
+  '[DEBUG] 127.0.0.1:9999 -> brightness 50',
+  '[DEBUG] 127.0.0.1:9999 -> brightness 80',
+  '[DEBUG] 127.0.0.1:9999 -> brightness 80',
+  '[DEBUG] 127.0.0.1:9999 -> brightness 80',
+  '[DEBUG] 127.0.0.1:9999 -> light off',
+  '[DEBUG] 127.0.0.1:9999 -> light off',
+];
+
+function renderOutputLine(line: string): ReactNode {
+  const marker = '[DEBUG] ';
+  if (!line.startsWith(marker)) {
+    return <span className="apollo-home-out-log">{line}</span>;
+  }
+  const [address, command] = line.slice(marker.length).split(' -> ');
+  return (
+    <>
+      <span className="apollo-home-out-dim">[DEBUG] {address} -&gt;</span>{' '}
+      {command}
+    </>
+  );
+}
 
 export default function Home(): ReactNode {
   return (
     <Layout
       title="Apollo"
       description="Control smart lights with Sun scripts, an HTTP API, and a dashboard">
-      <main>
-        <header
-          style={{
-            textAlign: 'center',
-            padding: '4rem 1rem 2.5rem',
-            maxWidth: '52rem',
-            margin: '0 auto',
-          }}>
-          <h1
-            style={{
-              fontFamily: "Georgia, 'Times New Roman', serif",
-              fontSize: '2.75rem',
-              lineHeight: 1.15,
-              fontWeight: 700,
-              color: 'var(--ifm-font-color-base)',
-              marginBottom: '1rem',
-            }}>
-            One small way to describe a light
-          </h1>
-          <p
-            style={{
-              fontFamily: "Georgia, 'Times New Roman', serif",
-              fontSize: '1.2rem',
-              lineHeight: 1.5,
-              color: 'var(--ifm-font-color-secondary)',
-              margin: '0 auto 2rem',
-              maxWidth: '42rem',
-            }}>
-            Apollo is a smart-light control project built around a C lighting
-            core, pluggable drivers, a Go HTTP API, an OCaml interpreter for
-            the Sun lighting script language, a sun-lsp language server, and a
-            dashboard.
-          </p>
-          <div
-            style={{
-              display: 'flex',
-              gap: '0.75rem',
-              justifyContent: 'center',
-              flexWrap: 'wrap',
-            }}>
-            <Link
-              to="/docs/quickstart"
-              style={{
-                display: 'inline-block',
-                backgroundColor: 'var(--ifm-font-color-base)',
-                color: 'var(--ifm-background-color)',
-                border: '1px solid var(--ifm-font-color-base)',
-                borderRadius: '999px',
-                padding: '0.65rem 1.5rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}>
-              Start using Apollo
-            </Link>
-            <Link
-              to="/docs/sun-examples"
-              style={{
-                display: 'inline-block',
-                backgroundColor: 'transparent',
-                color: 'var(--ifm-font-color-base)',
-                border: '1px solid var(--apollo-hairline)',
-                borderRadius: '999px',
-                padding: '0.65rem 1.5rem',
-                fontWeight: 600,
-                textDecoration: 'none',
-              }}>
-              See a Sun scene
-            </Link>
+      <main className="apollo-home">
+        <section className="apollo-home-hero" aria-labelledby="apollo-home-title">
+          <div className="apollo-home-copy">
+            <h1 id="apollo-home-title">
+              Write a scene. Run it. See every command.
+            </h1>
+            <p className="apollo-home-lede">
+              Sun is Apollo’s scene language. You declare your lights,
+              then write one <code>start:</code> block. The interpreter
+              runs it in order, and the debug driver prints each command
+              instead of sending it, so you can try a scene with no bulb
+              attached.
+            </p>
+            <div className="apollo-home-actions">
+              <Link className="apollo-home-primary" to="/docs/quickstart">
+                Run the example
+              </Link>
+              <Link className="apollo-home-secondary" to="/docs/sun-examples">
+                Read a scene line by line
+              </Link>
+            </div>
           </div>
-        </header>
-        <section
-          aria-label="Where to start"
-          style={{maxWidth: '52rem', margin: '0 auto', padding: '0 1rem 4rem'}}>
-          <ol style={{listStyle: 'none', margin: 0, padding: 0}}>
-            {entries.map((entry) => (
-              <li
-                key={entry.numeral}
-                style={{
-                  display: 'flex',
-                  gap: '1.25rem',
-                  alignItems: 'baseline',
-                  borderTop: '1px solid var(--apollo-hairline)',
-                  padding: '1.25rem 0',
-                }}>
-                <span
-                  style={{
-                    fontFamily:
-                      "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
-                    color: 'var(--ifm-color-primary)',
-                    fontSize: '0.95rem',
-                    minWidth: '2rem',
-                  }}>
-                  {entry.numeral}
-                </span>
-                <div>
-                  <Link
-                    to={entry.to}
-                    style={{
-                      fontFamily: "Georgia, 'Times New Roman', serif",
-                      fontSize: '1.3rem',
-                      fontWeight: 700,
-                      color: 'var(--ifm-font-color-base)',
-                      textDecoration: 'none',
-                    }}>
-                    {entry.title}
-                  </Link>
-                  <p
-                    style={{
-                      margin: '0.35rem 0 0',
-                      color: 'var(--ifm-font-color-secondary)',
-                      lineHeight: 1.55,
-                    }}>
-                    {entry.text}
-                    {entry.specTo ? (
-                      <>
-                        {' '}
-                        <Link to={entry.specTo}>{entry.specLabel}</Link>.
-                      </>
-                    ) : null}
-                  </p>
+          <figure className="apollo-home-figure">
+            <div className="apollo-home-window">
+              <div className="apollo-home-window-bar" aria-hidden="true">
+                <span className="apollo-home-dot apollo-home-dot-on" />
+                <span className="apollo-home-dot" />
+                <span className="apollo-home-dot" />
+                <span className="apollo-home-window-name">finite.sun</span>
+              </div>
+              <div className="apollo-home-window-body">
+                <div className="apollo-home-pane">
+                  <h2>Scene</h2>
+                  <pre>
+                    <code>
+                      <span className="tok-k">@device</span> A [{' '}
+                      <span className="tok-s">&quot;127.0.0.1&quot;</span>, 9999,{' '}
+                      <span className="tok-s">&quot;debug&quot;</span> ]
+                      {'\n'}
+                      <span className="tok-k">@device</span> B [{' '}
+                      <span className="tok-s">&quot;127.0.0.1&quot;</span>, 9999,{' '}
+                      <span className="tok-s">&quot;debug&quot;</span> ]
+                      {'\n'}
+                      <span className="tok-k">@color</span> warm ={' '}
+                      <span className="tok-k">rgb</span> 255 180 80{'\n'}
+                      <span className="tok-k">@group</span> all = [A, B]{'\n'}
+                      <span className="tok-k">start:</span>
+                      {'\n'}
+                      {'  '}
+                      <span className="tok-k">log</span>{' '}
+                      <span className="tok-s">&quot;finite example&quot;</span>
+                      {'\n'}
+                      {'  '}all <span className="tok-k">on</span>
+                      {'\n'}
+                      {'  '}A <span className="tok-k">hsv</span> warm{'\n'}
+                      {'  '}B <span className="tok-k">hsv</span> 120 100 100
+                      {'\n'}
+                      {'  '}A <span className="tok-k">brightness</span> 50
+                      {'\n'}
+                      {'  '}
+                      <span className="tok-k">wait</span> 500ms{'\n'}
+                      {'  '}
+                      <span className="tok-k">loop</span> 3:{'\n'}
+                      {'    '}A <span className="tok-k">brightness</span> 80
+                      {'\n'}
+                      {'    '}
+                      <span className="tok-k">wait</span> 0s{'\n'}
+                      {'  '}all <span className="tok-k">off</span>
+                    </code>
+                  </pre>
                 </div>
+                <div className="apollo-home-pane">
+                  <h2>What you see when you run it</h2>
+                  <pre>
+                    <code>
+                      {outputLines.map((line, index) => (
+                        <span key={index}>
+                          {renderOutputLine(line)}
+                          {'\n'}
+                        </span>
+                      ))}
+                    </code>
+                  </pre>
+                </div>
+              </div>
+            </div>
+            <figcaption className="apollo-home-caption">
+              The full{' '}
+              <Link to="https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/finite.sun">
+                finite.sun
+              </Link>{' '}
+              example and exactly what <code>make run</code> prints for it.
+              The paired <code>light on</code> and <code>light off</code>{" "}
+              lines are the group <code>all</code> expanding to A and B.
+            </figcaption>
+          </figure>
+        </section>
+        <section className="apollo-home-paths" aria-labelledby="apollo-home-paths-title">
+          <h2 id="apollo-home-paths-title">Pick a starting point</h2>
+          <ol className="apollo-home-rows">
+            {entries.map((entry) => (
+              <li key={entry.title}>
+                <Link className="apollo-home-row" to={entry.to}>
+                  <strong>{entry.title}</strong>
+                  <span className="apollo-home-row-text">{entry.text}</span>
+                  <span className="apollo-home-row-go">{entry.go}</span>
+                </Link>
               </li>
             ))}
           </ol>
