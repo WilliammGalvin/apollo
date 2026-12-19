@@ -1,3 +1,7 @@
 (test
  (name test_interpreter)
  (libraries interpreter))
+
+(test
+ (name test_sun_check)
+ (libraries sun_parser sun_check))
