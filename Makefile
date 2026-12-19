@@ -13,6 +13,7 @@ server: build
 test: build
 	LD_LIBRARY_PATH=$(CURDIR)/build dune test
 	cd apps/server && go test ./...
+	npm test -w @apollo/typescript
 
 clean:
 	rm -rf build

@@ -1,0 +1,15 @@
+{
+  "name": "apollo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Apollo smart-light control project",
+  "license": "MIT",
+  "workspaces": [
+    "apps/dashboard",
+    "lib/typescript"
+  ],
+  "scripts": {
+    "test": "npm test --workspace=@apollo/typescript",
+    "build": "npm run build --workspace=@apollo/dashboard"
+  }
+}

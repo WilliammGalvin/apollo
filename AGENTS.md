@@ -15,8 +15,8 @@ Apps must not duplicate FFI, endpoint, or driver logic.
 | Drivers | `lib/drivers/{kasa,debug}` | Self-registering connector implementations (`kasa_connector_new`, `debug_connector_new`). New hardware = new driver here; core and callers unchanged. Currently still under `lib/connectors/` until the rename task lands. |
 | OCaml API | `lib/ocaml` (module `Apollo`) | Wraps `libapollo.so` via ctypes/dlopen; status→error translation. Apps never touch ctypes. |
 | Go server | `apps/server` (currently `server/`) | HTTP front-end over the same C API; `:8080`, default device `lighta`. |
-| TypeScript API | `lib/typescript` | Browser-safe HTTP client (`createApolloClient`) over the Go server — browsers cannot call `libapollo.so` directly. |
-| Apps | `apps/interpreter` (Sun scene runner), `apps/dashboard` (React+Vite; currently Next.js `web/`), `apps/lsp` (`sun-lsp`) | Consume the APIs above; share one OCaml Sun frontend (lexer, parser, AST with ranges, semantic checker — `Sun_check`). |
+| TypeScript API | `lib/typescript` (package `@apollo/typescript`) | Browser-safe HTTP client (`createApolloClient`) over the Go server — browsers cannot call `libapollo.so` directly. |
+| Apps | `apps/interpreter` (Sun scene runner), `apps/dashboard` (React+Vite), `apps/lsp` (`sun-lsp`) | Consume the APIs above; share one OCaml Sun frontend (lexer, parser, AST with ranges, semantic checker — `Sun_check`). |
 | Editors | `editors/{vscode,nvim}` | Highlighting/LSP client support mirroring `docs/sun-language.md`. |
 
 ## Directory map (current tree)
@@ -26,7 +26,8 @@ Apps must not duplicate FFI, endpoint, or driver logic.
 - `lib/connectors/debug` — debug connector that prints commands instead of sending them.
 - `server` — Go HTTP server (`/api/on`, `/api/off`, `/api/brightness`, `/api/hsv`, `/api/temp`).
 - `interpreter` — OCaml interpreter for the Sun script language (`scripts/main.sun`).
-- `web` — Next.js dashboard (WIP; superseded by the target React+Vite dashboard).
+- `lib/typescript` — `@apollo/typescript` HTTP client library (`createApolloClient`, `ApolloError`).
+- `apps/dashboard` — React+Vite dashboard consuming `@apollo/typescript` (replaces the deleted Next.js `web/` app).
 - `docs/sun-language.md` — canonical Sun spec (token table, grammar, ranges, semantics).
 - `docs/superpowers/plans/` — overhaul plan and its open decisions.
 
@@ -46,6 +47,17 @@ make server   # Go HTTP API on :8080 (default device: lighta)
 make clean    # remove build/ and clean interpreter artifacts
 ```
 
+## Recorded decisions
+
+- **Q12 (npm integration, Task 9):** root npm **workspaces** (`package.json`
+  `workspaces: ["apps/dashboard", "lib/typescript"]`), not `file:` deps. The
+  library package is `@apollo/typescript`; the dashboard is
+  `@apollo/dashboard`. Run `npm install` at the repo root; then
+  `npm test -w @apollo/typescript` and `npm run build -w @apollo/dashboard`
+  (the dashboard build/dev scripts build the library first).
+- **Q13 (dashboard API URL, Task 9):** `VITE_APOLLO_API_URL` when set,
+  otherwise `http://localhost:8080/api`.
+
 ## Testing rules
 
 - **No physical bulb may be required by any automated check.** Tests use the
@@ -64,10 +76,10 @@ Do not silently decide any of Q1–Q15 from the overhaul plan. In particular:
 Q1 colour-temperature range, Q2 RGB→HSV rounding, Q3 identifier case, Q4 tabs,
 Q5 string escapes, Q6 `main:` alias, Q7 duration limits, Q8 group partial
 failure, Q9 unknown-driver validation, Q10 config evolution, Q11 CLI naming /
-`--check`, Q12 package names and the Go module path (`server/go.mod` currently
+`--check`, the Go module path part of Q12 (`server/go.mod` currently
 says `github.com/william/apollo-server` while the git remote is
 `github.com/williammgalvin/apollo` — reconcile deliberately, updating every
-import, not by silently renaming), Q13 dashboard API URL, Q15 HTTP validation
+import, not by silently renaming), Q15 HTTP validation
 status codes (`400`/`502` proposed).
 
 ## Metadata debt

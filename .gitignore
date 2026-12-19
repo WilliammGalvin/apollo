@@ -2,3 +2,5 @@ build/
 .cache/
 interpreter/_build/
 _build/
+node_modules/
+dist/
