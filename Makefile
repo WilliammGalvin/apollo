@@ -8,7 +8,7 @@ run: build
 	cd interpreter && LD_LIBRARY_PATH=../build dune exec bin/main.exe -- examples/finite.sun
 
 server: build
-	cd server && LD_LIBRARY_PATH=../build:../build/lib/core:../build/lib/connectors/kasa:../build/lib/connectors/debug go run main.go
+	cd server && LD_LIBRARY_PATH=../build:../build/lib/core:../build/lib/drivers/kasa:../build/lib/drivers/debug go run main.go
 
 clean:
 	rm -rf build

@@ -22,31 +22,36 @@ static apollo_status_t send(apollo_light_t *light, const char *cmd) {
 
 apollo_status_t apollo_light_on(apollo_light_t *light) {
   char cmd[CMD_BUF_SIZE];
-  light->connector->build_on(cmd, CMD_BUF_SIZE, 1);
+  if (light->connector->build_on(cmd, CMD_BUF_SIZE, 1) < 0)
+    return APOLLO_ERR_SEND;
   return send(light, cmd);
 }
 
 apollo_status_t apollo_light_off(apollo_light_t *light) {
   char cmd[CMD_BUF_SIZE];
-  light->connector->build_on(cmd, CMD_BUF_SIZE, 0);
+  if (light->connector->build_on(cmd, CMD_BUF_SIZE, 0) < 0)
+    return APOLLO_ERR_SEND;
   return send(light, cmd);
 }
 
 apollo_status_t apollo_light_brightness(apollo_light_t *light, int brightness) {
   char cmd[CMD_BUF_SIZE];
-  light->connector->build_brightness(cmd, CMD_BUF_SIZE, brightness);
+  if (light->connector->build_brightness(cmd, CMD_BUF_SIZE, brightness) < 0)
+    return APOLLO_ERR_SEND;
   return send(light, cmd);
 }
 
 apollo_status_t apollo_light_hsv(apollo_light_t *light, int hue, int sat,
                                  int val) {
   char cmd[CMD_BUF_SIZE];
-  light->connector->build_hsv(cmd, CMD_BUF_SIZE, hue, sat, val);
+  if (light->connector->build_hsv(cmd, CMD_BUF_SIZE, hue, sat, val) < 0)
+    return APOLLO_ERR_SEND;
   return send(light, cmd);
 }
 
 apollo_status_t apollo_light_color_temp(apollo_light_t *light, int temp) {
   char cmd[CMD_BUF_SIZE];
-  light->connector->build_color_temp(cmd, CMD_BUF_SIZE, temp);
+  if (light->connector->build_color_temp(cmd, CMD_BUF_SIZE, temp) < 0)
+    return APOLLO_ERR_SEND;
   return send(light, cmd);
 }

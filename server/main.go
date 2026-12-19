@@ -2,8 +2,8 @@ package main
 
 /*
 #include <stdlib.h>
-#cgo CFLAGS: -I../lib/core/include -I../lib/connectors/kasa/include -I../lib/connectors/debug/include
-#cgo LDFLAGS: -L../build -L../build/lib/core -L../build/lib/connectors/kasa -L../build/lib/connectors/debug -lapollo -lapollo_core -lapollo_kasa -lapollo_debug
+#cgo CFLAGS: -I../lib/core/include -I../lib/drivers/kasa/include -I../lib/drivers/debug/include
+#cgo LDFLAGS: -L../build -L../build/lib/core -L../build/lib/drivers/kasa -L../build/lib/drivers/debug -lapollo -lapollo_core -lapollo_kasa -lapollo_debug
 #include "apollo/light.h"
 #include "apollo/registry.h"
 */
