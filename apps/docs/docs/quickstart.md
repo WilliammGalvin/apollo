@@ -6,7 +6,7 @@ slug: /quickstart
 
 # Quickstart
 
-This is the twenty-minute version: install, build, and run Apollo's own finite example — all without a physical bulb anywhere near the process. The debug driver prints the commands it would have sent, which is exactly the right way to meet a lighting system for the first time.
+Install, build, and run Apollo's own finite example — all without a physical bulb. The debug driver prints the commands it would have sent.
 
 Everything below is the hardware-free path first, on purpose. The commands are the project's own, from the [README](https://github.com/WilliammGalvin/apollo/blob/main/README.md), the `Makefile`, and [AGENTS.md](https://github.com/WilliammGalvin/apollo/blob/main/AGENTS.md); this page runs them in an order a newcomer can follow, and those files remain the command reference.
 
@@ -50,13 +50,13 @@ make run
 
 This executes the interpreter against the finite debug-driver example at `apps/interpreter/examples/finite.sun` and expects the shared libraries to be present in `build/`. You'll see log lines and the light commands printed by the debug driver — your first scene, safely indoors.
 
-To run a scene of your own:
+To run a scene of your own, use the built binary. It is not installed on your `PATH` by `make build`, and it needs `build/` on `LD_LIBRARY_PATH` to find `libapollo.so` (the same setting `make run` uses):
 
 ```bash
-sun <file.sun>
+LD_LIBRARY_PATH=build _build/default/apps/interpreter/bin/main.exe <file.sun>
 ```
 
-The built binary is `_build/default/apps/interpreter/bin/main.exe` in a dune build tree. Exit codes are worth knowing before you script anything:
+Replace `<file.sun>` with the path to your scene, for example `apps/interpreter/examples/groups.sun`. If you have put a `sun` binary on your `PATH` yourself, `sun <file.sun>` is the same command without the prefix. Exit codes are worth knowing before you script anything:
 
 - **Exit 2** — a missing script argument; the CLI prints usage and stops.
 - **Exit 1** — a checker or parse error. The shared checker rejects the program before any device is contacted, so a bad colour or an out-of-range literal never reaches a bulb.
@@ -64,7 +64,7 @@ The built binary is `_build/default/apps/interpreter/bin/main.exe` in a dune bui
 
 That bulb isn't answering? Check the driver name in your `@device` declaration and try the debug driver first — it will show you exactly what would have been sent, no hardware required.
 
-**Please note on infinite loops:** `make run` runs the finite example only. A `loop inf:` program runs until you interrupt it; such programs are manual-only. Never run `loop inf:` examples in automated tests, and there is no need to for proof-of-concept purposes — the [Sun in practice](./sun-examples.md) page explains how finite loops teach the same idea.
+**Infinite loops are manual-only:** `make run` runs the finite example only. A `loop inf:` program runs until you interrupt it. Never run `loop inf:` examples in automated tests — the [Sun in practice](./sun-examples.md) page explains how finite loops teach the same idea.
 
 ## 5. Run the HTTP server (still hardware-free)
 

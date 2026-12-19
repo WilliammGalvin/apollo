@@ -29,7 +29,7 @@ start:
 
 What's going on, line by line:
 
-- `@device A [ "127.0.0.1", 9999, "debug" ]` declares a device named `A`: host, port, and driver name. (The full example also declares `B`, writing the group line against both.)
+- `@device A [ "127.0.0.1", 9999, "debug" ]` declares a device named `A`: host, port, and driver name. (The full example also declares `B` the same way, and the group below contains both devices.)
 - `@color warm = rgb 255 180 80` names a colour. A named colour used in `hsv` converts RGB→HSV at command time.
 - `@group all = [A, B]` declares a flat group — groups contain devices, not other groups.
 - `start:` opens the single program block. Declarations come before it; exactly one `start:` block per program. (The old `main:` spelling is no longer accepted; see the [spec's entry-keyword row](/spec/sun-language).)
@@ -41,7 +41,7 @@ Run it yourself with `make run` — see the [Quickstart](./quickstart.md) for ex
 
 ## Groups, briefly
 
-[`groups.sun`](https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/groups.sun) shows the same declarations with group commands doing the talking:
+[`groups.sun`](https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/groups.sun) uses the same device, colour, and group declarations, with group commands doing the talking. This excerpt shortens the file (it also logs, sends a temperature, and turns devices off):
 
 ```sun
 @group all = [A, B]
@@ -57,9 +57,9 @@ One line, every member. That's the whole trick — and, honestly, most of why gr
 
 [`wake-up.sun`](https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/wake-up.sun) is a little routine: the light comes on warm, then steps brightness up in stages, with a `wait 500ms` between steps and a `log "awake"` at the end. Each step is a separate statement because Sun v1 has no variables or expressions — what you read is the order it happens in.
 
-## Please note: the infinite loop is manual-only
+## Infinite loops are manual-only
 
-`loop inf:` repeats its block until the program is interrupted, and Sun examples using it exist for manual use only — clearly marked as such in the repository, and **never** run in automated tests. The finite examples above teach the same loop shape with a count you can reason about. If you write an infinite loop of your own, run it by hand, watch it happily loop forever, and interrupt it when you're done. We speak from experience; the bulb (or the debug printout) does not get bored, but you might.
+`loop inf:` repeats its block until you interrupt the program. Sun examples using it are for manual use only — clearly marked as such in the repository, and **never** run in automated tests. The finite examples above teach the same loop shape with a count you can reason about. If you write an infinite loop of your own, run it by hand and interrupt it when you are done.
 
 ## What the checker protects you from
 

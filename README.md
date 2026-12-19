@@ -87,10 +87,17 @@ make run
 
 This executes the interpreter against the finite debug-driver example at
 `apps/interpreter/examples/finite.sun` and expects the shared libraries to be
-present in `build/`. To run your own script: `sun <file.sun>` (the built
-binary is `_build/default/apps/interpreter/bin/main.exe` in a dune build
-tree; checker/parse errors exit 1 before any device is contacted, a missing
-script argument exits 2 with usage).
+present in `build/`. To run your own script, use the built binary (it is not
+installed on `PATH` by `make build`, and needs `build/` on `LD_LIBRARY_PATH`
+to find `libapollo.so`, as `make run` sets it):
+
+```bash
+LD_LIBRARY_PATH=build _build/default/apps/interpreter/bin/main.exe <file.sun>
+```
+
+If you have put a `sun` binary on `PATH` yourself, `sun <file.sun>` is the
+same command. Checker/parse errors exit 1 before any device is contacted; a
+missing script argument exits 2 with usage.
 
 Run the Go API server:
 

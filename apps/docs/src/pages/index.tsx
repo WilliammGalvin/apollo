@@ -7,7 +7,7 @@ const entries = [
     numeral: '01',
     title: 'Start using Apollo',
     to: '/docs/quickstart',
-    text: 'Install, build, and run the finite debug example in twenty minutes — no physical bulb required, the debug driver prints what it would have sent.',
+    text: 'Install, build, and run the finite debug example — no physical bulb required, the debug driver prints what it would have sent.',
   },
   {
     numeral: '02',
@@ -27,7 +27,9 @@ const entries = [
 
 export default function Home(): ReactNode {
   return (
-    <Layout title="Apollo" description="Apollo documentation">
+    <Layout
+      title="Apollo"
+      description="Control smart lights with Sun scripts, an HTTP API, and a dashboard">
       <main>
         <header
           style={{
@@ -45,7 +47,7 @@ export default function Home(): ReactNode {
               color: 'var(--ifm-font-color-base)',
               marginBottom: '1rem',
             }}>
-            One small, standard way to describe a light
+            One small way to describe a light
           </h1>
           <p
             style={{
