@@ -145,7 +145,7 @@ Recorded in the overhaul plan; do not change these without asking the owner:
 Task 4 implementation pins (plan conditions, pending owner confirmation
 where the question is still open): Q2 rounding is round-to-nearest
 (round half up) for saturation/value, hue in [0, 360) with 360 mapping
-to 0 — pinned by `interpreter/test/test_sun_color.ml`. Q6: no `main:`
+to 0 — pinned by `apps/interpreter/test/test_sun_color.ml`. Q6: no `main:`
 alias (clean break with the `@` migration; the plan retains an alias
 only if Q6 selects one). Q11: the CLI is `sun <file.sun>` and there is
 no `--check` mode in v1 (post-v1 per the plan). Q8: a group command
