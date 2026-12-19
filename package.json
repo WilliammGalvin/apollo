@@ -6,7 +6,8 @@
   "license": "MIT",
   "workspaces": [
     "apps/dashboard",
-    "lib/typescript"
+    "lib/typescript",
+    "apps/docs"
   ],
   "scripts": {
     "test": "npm test --workspace=@apollo/typescript",

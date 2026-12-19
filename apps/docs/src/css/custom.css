@@ -1,0 +1,84 @@
+/**
+ * Apollo docs theme — "paper & ink, but it knows it's paper & ink".
+ * Infima token values verbatim from the Branding & Theming section of
+ * docs/superpowers/plans/2026-12-19-docusaurus-site.md.
+ * No webfonts: serif system stack for display headings, system sans body.
+ */
+
+:root {
+  --ifm-color-primary: #b45309;
+  --ifm-color-primary-dark: #92400e;
+  --ifm-color-primary-darker: #78350f;
+  --ifm-color-primary-darkest: #451a03;
+  --ifm-color-primary-light: #d97706;
+  --ifm-color-primary-lighter: #f59e0b;
+  --ifm-color-primary-lightest: #fbbf24;
+  --ifm-background-color: #fdfcf9;
+  --ifm-background-surface-color: #fdfcf9;
+  --ifm-font-color-base: #1c1917;
+  --ifm-font-color-secondary: #57534e;
+  --ifm-color-success: #065f46;
+  --ifm-color-danger: #b91c1c;
+  --ifm-color-warning: #d97706;
+  --ifm-color-info: #57534e;
+
+  --ifm-font-family-base: -apple-system, 'Segoe UI', system-ui, sans-serif;
+  --ifm-heading-font-family: Georgia, 'Times New Roman', serif;
+  --ifm-heading-font-weight: 700;
+  --ifm-font-family-monospace: ui-monospace, 'SF Mono', Menlo, Consolas,
+    monospace;
+
+  --ifm-global-radius: 8px;
+  --ifm-button-border-radius: 999px;
+
+  --ifm-navbar-background-color: #fdfcf9;
+  --ifm-footer-background-color: #1c1917;
+  --ifm-footer-color: #fdfcf9;
+  --ifm-footer-link-color: #fdfcf9;
+
+  --prism-background-color: #faf6ef;
+  --ifm-code-background: #faf6ef;
+}
+
+[data-theme='dark'] {
+  --ifm-color-primary: #f59e0b;
+  --ifm-color-primary-dark: #d97706;
+  --ifm-color-primary-darker: #b45309;
+  --ifm-color-primary-darkest: #92400e;
+  --ifm-color-primary-light: #fbbf24;
+  --ifm-color-primary-lighter: #fcd34d;
+  --ifm-color-primary-lightest: #fde68a;
+  --ifm-background-color: #1c1917;
+  --ifm-background-surface-color: #292524;
+  --ifm-font-color-base: #e7e5e4;
+  --ifm-font-color-secondary: #a8a29e;
+
+  --ifm-navbar-background-color: #1c1917;
+  --ifm-footer-background-color: #1c1917;
+
+  --prism-background-color: #292524;
+  --ifm-code-background: #292524;
+}
+
+/* Hairline rails instead of boxes (light #e7e5e4 / dark #44403c). */
+.navbar {
+  border-bottom: 1px solid #e7e5e4;
+}
+
+[data-theme='dark'] .navbar {
+  border-bottom-color: #44403c;
+}
+
+.theme-code-block {
+  border: 1px solid #e7e5e4;
+  border-radius: 8px;
+}
+
+[data-theme='dark'] .theme-code-block {
+  border-color: #44403c;
+}
+
+/* Callouts: plain paper text with a 4px amber left rule, no tint fills. */
+.alert {
+  border-radius: 8px;
+}
