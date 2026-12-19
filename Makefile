@@ -1,15 +1,19 @@
-.PHONY: build run clean
+.PHONY: build run server test clean
 
 build:
 	cmake -B build && cmake --build build
-	cd interpreter && dune build
+	cd apps/interpreter && dune build
 
 run: build
-	cd interpreter && LD_LIBRARY_PATH=../build dune exec bin/main.exe -- examples/finite.sun
+	cd apps/interpreter && LD_LIBRARY_PATH=../../build dune exec bin/main.exe -- examples/finite.sun
 
 server: build
 	cd apps/server && LD_LIBRARY_PATH=../../build:../../build/lib/core:../../build/lib/drivers/kasa:../../build/lib/drivers/debug go run .
 
+test: build
+	LD_LIBRARY_PATH=$(CURDIR)/build dune test
+	cd apps/server && go test ./...
+
 clean:
 	rm -rf build
-	cd interpreter && dune clean
+	cd apps/interpreter && dune clean

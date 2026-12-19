@@ -18,7 +18,7 @@ Current tree:
 - `lib/connectors/kasa`: TP-Link Kasa connector implementation (target: `lib/drivers/kasa`).
 - `lib/connectors/debug`: local debug connector that prints commands instead of sending them (target: `lib/drivers/debug`).
 - `apps/server`: Go HTTP server that exposes a simple REST API for lights.
-- `interpreter`: OCaml interpreter for the `Sun` script language (target: `apps/interpreter`, with the reusable OCaml API extracted to `lib/ocaml`).
+- `apps/interpreter`: OCaml interpreter for the `Sun` script language (the reusable OCaml API lives in `lib/ocaml`).
 - `web`: Next.js frontend for toggling a light through the API (target: React+Vite `apps/dashboard`, consuming a TypeScript API in `lib/typescript`).
 
 Target additions: `apps/lsp` (`sun-lsp` language server) and
@@ -45,7 +45,7 @@ The Sun interpreter (`apps/interpreter`) and the language server (`apps/lsp`)
 share one OCaml frontend (lexer, parser, AST with ranges, semantic checker);
 editor support lives in `editors/{vscode,nvim}`.
 
-Today, the Go server embeds the native libraries through cgo and exposes endpoints like `/api/on`, `/api/off`, `/api/brightness`, `/api/hsv`, and `/api/temp`. The interpreter reads a `Sun` script and executes light commands against the native library; the sample script lives at `interpreter/scripts/main.sun`. The current web app in `web/` is a minimal Next.js dashboard that talks to `http://localhost:8080/api`.
+Today, the Go server embeds the native libraries through cgo and exposes endpoints like `/api/on`, `/api/off`, `/api/brightness`, `/api/hsv`, and `/api/temp`. The interpreter reads a `Sun` script and executes light commands against the native library; the finite debug-driver example lives at `apps/interpreter/examples/finite.sun`. The current web app in `web/` is a minimal Next.js dashboard that talks to `http://localhost:8080/api`.
 
 ## Prerequisites
 
@@ -63,8 +63,8 @@ Build the native libraries and the OCaml interpreter from the repository root:
 make build
 ```
 
-This runs CMake for the C libraries and `dune build` inside `interpreter/`
-(target: `apps/interpreter`, once the directory migration lands).
+This runs CMake for the C libraries and `dune build` inside
+`apps/interpreter/`.
 
 ## Run
 
@@ -74,7 +74,15 @@ Run the OCaml interpreter demo from the repository root:
 make run
 ```
 
-This executes the interpreter against `interpreter/scripts/main.sun` and expects the shared libraries to be present in `build/`.
+This executes the interpreter against the finite debug-driver example at
+`apps/interpreter/examples/finite.sun` and expects the shared libraries to be
+present in `build/`.
+
+Run the test suites (C build, `dune test`, and the Go server tests) with:
+
+```bash
+make test
+```
 
 Run the Go API server:
 
