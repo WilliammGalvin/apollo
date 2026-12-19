@@ -11,7 +11,33 @@
   "categories": [
     "Programming Languages"
   ],
+  "activationEvents": [
+    "onLanguage:sun"
+  ],
+  "main": "./out/extension.js",
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p ."
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  },
   "contributes": {
+    "configuration": {
+      "title": "Sun",
+      "properties": {
+        "sun.lsp.path": {
+          "type": "string",
+          "default": "sun-lsp",
+          "description": "Path to the sun-lsp binary spawned over stdio. Relative paths are resolved against PATH."
+        }
+      }
+    },
     "languages": [
       {
         "id": "sun",

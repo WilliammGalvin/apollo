@@ -110,6 +110,43 @@ let did_close =
   notification "textDocument/didClose"
     (obj [ ("textDocument", obj [ ("uri", str uri) ]) ])
 
+let pos_params line character =
+  obj
+    [
+      ("textDocument", obj [ ("uri", str uri) ]);
+      ("position", obj [ ("line", num line); ("character", num character) ]);
+    ]
+
+let feature_src =
+  "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\n\
+   @color warm = rgb 255 180 80\n\
+   @color red = rgb 255 0 0\n\
+   @group all = [A]\n\
+   start:\n\
+   \  all on\n\
+   \  A hsv red\n\
+   \  A hsv warm\n"
+
+(** Substring of [haystack] from [start_needle] up to [end_needle]
+    (or end of string). Lets checks pin a response by request id. *)
+let slice_between haystack start_needle end_needle =
+  let find_from haystack needle from =
+    let n = String.length needle and h = String.length haystack in
+    let rec loop i =
+      if i + n > h then None
+      else if i >= from && String.sub haystack i n = needle then Some i
+      else loop (i + 1)
+    in
+    loop from
+  in
+  match find_from haystack start_needle 0 with
+  | None -> ""
+  | Some s -> (
+      let after = s + String.length start_needle in
+      match (match end_needle with Some e -> find_from haystack e after | None -> None) with
+      | Some e -> String.sub haystack s (e - s)
+      | None -> String.sub haystack s (String.length haystack - s))
+
 let () =
   (* --- Protocol JSON round-trip (std-lib hand-rolled, no yojson dep) --- *)
   let sample =
@@ -180,6 +217,7 @@ let () =
         request 1 "initialize" (obj []);
         did_open "start:\n  A on\nwait 5\n";
         request 9 "textDocument/hover" (obj []);
+        request 10 "sun/unknownThing" (obj []);
         request 3 "shutdown" Protocol.Null;
         notification "exit" Protocol.Null;
       ]
@@ -188,6 +226,9 @@ let () =
   check "parse error publishes a diagnostic"
     (contains out2 "publishDiagnostics"
     && contains out2 "parse error");
+  check "hover without a position returns null, not method-not-found"
+    (let s = slice_between out2 "\"id\":9" (Some "\"id\":10") in
+     contains s "\"result\":null");
   check "unknown method gets -32601"
     (contains out2 "\"code\":-32601");
 
@@ -197,6 +238,86 @@ let () =
   in
   check "EOF terminates and initialize was answered"
     (code3 = 0 && contains out3 "\"id\":1");
+
+  (* --- Transcript: hover / definition / completion / documentSymbol --- *)
+  let code4, out4 =
+    run_transcript
+      [
+        request 1 "initialize" (obj []);
+        did_open feature_src;
+        (* colour use "red" on line 6 (0-based), character 9 *)
+        request 11 "textDocument/hover" (pos_params 6 9);
+        request 12 "textDocument/definition" (pos_params 6 9);
+        (* device use "A" on line 6, character 2 *)
+        request 13 "textDocument/hover" (pos_params 6 2);
+        request 14 "textDocument/definition" (pos_params 6 2);
+        (* group use "all" on line 5, character 3 *)
+        request 15 "textDocument/hover" (pos_params 5 4);
+        request 16 "textDocument/definition" (pos_params 5 4);
+        (* completion right after "@" on line 0 *)
+        request 17 "textDocument/completion" (pos_params 0 1);
+        (* completion after "A hsv " on line 7 *)
+        request 18 "textDocument/completion" (pos_params 7 8);
+        (* completion at statement start on line 6 *)
+        request 19 "textDocument/completion" (pos_params 6 3);
+        request 20 "textDocument/documentSymbol"
+          (obj [ ("textDocument", obj [ ("uri", str uri) ]) ]);
+        (* hover on whitespace: null, not an error *)
+        request 21 "textDocument/hover" (pos_params 6 0);
+        request 3 "shutdown" Protocol.Null;
+        notification "exit" Protocol.Null;
+      ]
+  in
+  let section id next =
+    slice_between out4 (Printf.sprintf "\"id\":%d" id)
+      (match next with Some n -> Some (Printf.sprintf "\"id\":%d" n) | None -> None)
+  in
+  check "feature transcript exits 0" (code4 = 0);
+  check "initialize advertises hover/completion/definition/documentSymbol"
+    (contains out4 "\"hoverProvider\":true"
+     && contains out4 "\"definitionProvider\":true"
+     && contains out4 "\"documentSymbolProvider\":true"
+     && contains out4 "\"completionProvider\"");
+  check "hover on colour use shows rgb and approx hsv"
+    (let s = section 11 (Some 12) in
+     contains s "rgb(255,0,0)" && contains s "hsv(0,100,100)");
+  check "definition on colour use jumps to @color declaration"
+    (let s = section 12 (Some 13) in
+     contains s "\"uri\":\"file:///test.sun\""
+     && contains s "\"start\":{\"line\":2,\"character\":7}");
+  check "hover on device use shows host:port via driver"
+    (let s = section 13 (Some 14) in
+     contains s "127.0.0.1:9999 via debug");
+  check "definition on device use jumps to @device declaration"
+    (let s = section 14 (Some 15) in
+     contains s "\"start\":{\"line\":0,\"character\":8}");
+  check "hover on group use lists its members"
+    (let s = section 15 (Some 16) in
+     contains s "all" && contains s "A");
+  check "definition on group use jumps to @group declaration"
+    (let s = section 16 (Some 17) in
+     contains s "\"start\":{\"line\":3,\"character\":7}");
+  check "completion after '@' offers directives"
+    (let s = section 17 (Some 18) in
+     contains s "\"label\":\"@device\""
+     && contains s "\"label\":\"@color\""
+     && contains s "\"label\":\"@group\"");
+  check "completion after 'hsv' offers declared colours"
+    (let s = section 18 (Some 19) in
+     contains s "\"label\":\"red\"" && contains s "\"label\":\"warm\"");
+  check "completion at statement start offers devices and groups"
+    (let s = section 19 (Some 20) in
+     contains s "\"label\":\"A\"" && contains s "\"label\":\"all\"");
+  check "documentSymbol lists declarations with kinds"
+    (let s = section 20 (Some 21) in
+     contains s "\"name\":\"A\""
+     && contains s "\"name\":\"warm\""
+     && contains s "\"name\":\"red\""
+     && contains s "\"name\":\"all\""
+     && contains s "\"kind\":");
+  check "hover on whitespace returns null"
+    (let s = section 21 None in
+     contains s "\"result\":null");
 
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
