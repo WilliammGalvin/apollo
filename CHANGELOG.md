@@ -7,6 +7,25 @@ VS Code extension, which uses numeric `1.0.0`.
 
 ## Unreleased
 
+### Changed
+
+- Owner decisions Q1–Q15 settled (2026-12-19), recorded in the Sun spec:
+  colour temperature is now enforced as 1800–10000 in the Sun checker,
+  the Go server (`400` outside the range), the TypeScript client, and the
+  dashboard. Sun strings support backslash escapes (`\"`, `\\`, `\n`,
+  `\t`, `\r`) and are single-line; tabs indent Python-style (tabsize 8);
+  unrecognized characters are lexer errors instead of being skipped (no
+  negative literals); overflowing integer/duration literals are rejected.
+- The Sun grammar in `docs/sun-language.md` is now a two-level formal
+  grammar (lexical + EBNF syntactic) with explicit static constraints.
+- Documentation/code highlighting: Prism is configured explicitly
+  (GitHub light / Dracula dark) and code canvases match the paper theme.
+
+### Fixed
+
+- Dashboard: 44px control targets, 16px inputs, inline temperature
+  validation, recovery-oriented error messages, dark-scheme support.
+
 ## [1.0.0-beta.1] - 2026-12-19
 
 ### Added

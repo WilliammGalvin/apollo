@@ -75,8 +75,9 @@ export default function App() {
 
   async function applyTemp() {
     const trimmed = temp.trim();
-    if (!/^-?\d+$/.test(trimmed)) {
-      setTempError("Enter a whole-number temperature value, then try again.");
+    const parsed = /^-?\d+$/.test(trimmed) ? Number(trimmed) : NaN;
+    if (!/^-?\d+$/.test(trimmed) || parsed < 1800 || parsed > 10000) {
+      setTempError("Enter a whole-number temperature from 1800 to 10000, then try again.");
       setMessage(null);
       return;
     }
@@ -180,8 +181,7 @@ export default function App() {
           />
         </label>
         <p id="temp-hint" className="hint">
-          Whole number only. Apollo does not yet define an accepted temperature range (open
-          decision Q1), so no range is enforced here.
+          Whole number from 1800 to 10000.
         </p>
         {tempError ? (
           <p id="temp-error" className="error">

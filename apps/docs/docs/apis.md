@@ -20,11 +20,11 @@ The Go server in `apps/server` exposes these endpoints. The paths, query contrac
 | `GET /api/off?name=<device>` | `{"status":"off"}` |
 | `GET /api/brightness?name=<device>&v=<0-100>` | `{"status":"brightness <v>"}` |
 | `GET /api/hsv?name=<device>&h=<0-360>&s=<0-100>&v=<0-100>` | `{"status":"hsv <h> <s> <v>"}` |
-| `GET /api/temp?name=<device>&t=<kelvin-ish value>` | `{"status":"temp <t>"}` |
+| `GET /api/temp?name=<device>&t=<1800-10000>` | `{"status":"temp <t>"}` |
 
 Details that matter:
 
-- `t` for `/api/temp` must be an integer; its numeric range is still open decision **Q1** — shown here as open, never as a fixed range. (The [Decisions](./decisions.md) page has the full status.)
+- `t` for `/api/temp` must be an integer from 1800 to 10000 (**Q1**, decided). (The [Decisions](./decisions.md) page has the full status.)
 - Error bodies are `{"error":"…"}` — `unknown device` for `404`, `device command failed` for `502`.
 - If `name` is omitted, the server defaults to `lighta`.
 - For hardware-free testing, `APOLLO_SERVER_DRIVER=debug make server` selects the debug driver instead of the default Kasa driver for `lighta`. The [Quickstart](./quickstart.md) uses this path.
@@ -52,7 +52,7 @@ The client's surface, from `lib/typescript/src/types.ts` and `client.ts`:
 - `on(device?)` and `off(device?)` — the device argument is optional; omit it to use the server's default.
 - `setBrightness(device, v)` — `v` must be an integer 0–100; out-of-range values throw before any request is sent.
 - `setHsv(device, { h, s, v })` — `h` 0–360, `s` and `v` 0–100, likewise checked client-side first.
-- `setColorTemp(device, t)` — `t` must be an integer. Its numeric range is open decision Q1, so the client checks integerness only and invents no bounds.
+- `setColorTemp(device, t)` — `t` must be an integer from 1800 to 10000 (Q1); out-of-range values throw before any request is sent.
 - `ApolloError` — thrown on HTTP failure, carrying the server's error message and the response `status` when there is one.
 
 That bulb isn't answering? The error carries a status: `404` for an unknown device, `502` when the native device command failed. Check the device name first, then try the debug driver — `APOLLO_SERVER_DRIVER=debug make server` — to see whether the command itself is well-formed.

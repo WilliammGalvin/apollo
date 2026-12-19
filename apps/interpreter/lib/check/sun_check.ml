@@ -101,9 +101,10 @@ let check_program (prog : Ast.program) : diagnostic list =
         check_target t;
         if not (Hashtbl.mem seen_colours c.name) then
           err c.range (Printf.sprintf "unknown colour '%s'" c.name)
-    | Ast.DeviceTemp (t, _range) ->
-        (* No temperature range check: Q1 is undecided. *)
-        check_target t
+    | Ast.DeviceTemp (t, v) ->
+        (* Q1 (owner decision): colour temperature is 1800-10000. *)
+        check_target t;
+        check_int_in_range ~what:"temperature" v 1800 10000
     | Ast.Loop (count, body, _range) ->
         (match count with
         | Some (n, range) when n < 0 ->

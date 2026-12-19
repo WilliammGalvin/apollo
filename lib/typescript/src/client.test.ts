@@ -94,12 +94,16 @@ describe("client-side validation (before fetch)", () => {
     expect(calls).toEqual([]);
   });
 
-  it("setColorTemp rejects non-integers but imposes no range (Q1 open)", async () => {
+  it("setColorTemp rejects non-integers and out-of-range values (Q1: 1800-10000)", async () => {
     const { calls, fetchMock } = recordingFetch();
     const client = createApolloClient({ baseUrl: "http://x/api", fetch: fetchMock as never });
     expect(() => client.setColorTemp(undefined, 2700.5)).toThrow(/temp must be an integer/);
-    await client.setColorTemp(undefined, 2700);
-    expect(calls).toEqual(["http://x/api/temp?t=2700"]);
+    expect(() => client.setColorTemp(undefined, 1799)).toThrow(/temp must be an integer between 1800 and 10000/);
+    expect(() => client.setColorTemp(undefined, 10001)).toThrow(/temp must be an integer between 1800 and 10000/);
+    expect(calls).toEqual([]);
+    await client.setColorTemp(undefined, 1800);
+    await client.setColorTemp(undefined, 10000);
+    expect(calls).toEqual(["http://x/api/temp?t=1800", "http://x/api/temp?t=10000"]);
   });
 });
 

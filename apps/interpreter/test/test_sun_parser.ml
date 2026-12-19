@@ -162,6 +162,35 @@ let () =
   parse_err "main entry"
     (device_a ^ "main:\n  A on\n");
 
+  (* Q4 owner decision: Python-style tabs (tabsize 8) indent blocks *)
+  ignore
+    (parse_ok "tab-indented block" (device_a ^ "start:\n\tA on\n"));
+  ignore
+    (parse_ok "tab-indented loop body"
+       (device_a ^ "start:\n  loop 1:\n\tA on\n  A off\n"));
+
+  (* Q5 owner decision: backslash escapes, single-line strings *)
+  (match
+     parse_ok "string escapes"
+       (device_a ^ "start:\n  log \"a\\\"b\\\\c\\nd\"\n")
+   with
+  | Some prog ->
+      check "escapes are decoded"
+        (match prog.main with [ Log ("a\"b\\c\nd", _) ] -> true | _ -> false)
+  | None -> ());
+  parse_err "multiline string"
+    (device_a ^ "start:\n  log \"a\nb\"\n");
+  parse_err "invalid string escape"
+    (device_a ^ "start:\n  log \"a\\qb\"\n");
+
+  (* unrecognized characters are lexer errors (no skipped '-'/negative) *)
+  parse_err "unexpected character" (device_a ^ "start:\n  A brightness -50\n");
+  parse_err "semicolon" (device_a ^ "start:\n  A on;\n");
+
+  (* Q7 owner decision: duration overflow is rejected *)
+  parse_err "overflowing duration"
+    (device_a ^ "start:\n  wait 99999999999999999999999s\n");
+
   (* checker integration: unknown colour fails before any device contact *)
   (match
      parse_ok "unknown colour parses syntactically"

@@ -76,8 +76,7 @@ func TestHSVValidation(t *testing.T) {
 }
 
 func TestTempValidation(t *testing.T) {
-	// Q1 (temperature range) is still an open decision, so only
-	// presence and integerness are pinned here.
+	// Q1 (owner decision): temperature must be an integer in 1800-10000.
 	if _, err := parseTemp(req("/api/temp")); err == nil {
 		t.Fatal("expected error for missing t")
 	}
@@ -87,12 +86,32 @@ func TestTempValidation(t *testing.T) {
 	if _, err := parseTemp(req("/api/temp?t=27.5")); err == nil {
 		t.Fatal("expected error for t=27.5")
 	}
-	got, err := parseTemp(req("/api/temp?t=2700"))
-	if err != nil {
-		t.Fatalf("unexpected error: %v", err)
+	for _, target := range []string{
+		"/api/temp?t=1799",
+		"/api/temp?t=10001",
+		"/api/temp?t=0",
+	} {
+		if _, err := parseTemp(req(target)); err == nil {
+			t.Fatalf("expected error for %s", target)
+		} else if err.status != http.StatusBadRequest {
+			t.Fatalf("expected 400 for %s, got %d", target, err.status)
+		}
 	}
-	if got != 2700 {
-		t.Fatalf("got %d, want 2700", got)
+	for _, tc := range []struct {
+		target string
+		want   int
+	}{
+		{"/api/temp?t=1800", 1800},
+		{"/api/temp?t=2700", 2700},
+		{"/api/temp?t=10000", 10000},
+	} {
+		got, err := parseTemp(req(tc.target))
+		if err != nil {
+			t.Fatalf("unexpected error for %s: %v", tc.target, err)
+		}
+		if got != tc.want {
+			t.Fatalf("got %d, want %d", got, tc.want)
+		}
 	}
 }
 

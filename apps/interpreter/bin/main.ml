@@ -29,6 +29,11 @@ let () =
     with Sun_parser.Parser.Error ->
       Printf.eprintf "%s: parse error\n%!" file;
       exit 1
+    | Failure msg ->
+        (* Lexer errors: unterminated/invalid string, unexpected
+           character, out-of-range literal. *)
+        Printf.eprintf "%s: %s\n%!" file msg;
+        exit 1
   in
   (match Sun_check.check_program program with
   | [] -> ()
