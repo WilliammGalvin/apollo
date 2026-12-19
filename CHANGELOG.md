@@ -35,6 +35,10 @@ All notable changes to Apollo are recorded here. Format follows
   Task 9) and the React+Vite dashboard in `apps/dashboard`.
 - `make test` aggregating the C build, `dune test`, the Go server tests,
   and the TypeScript client tests.
+- Docusaurus documentation site (`@apollo/docs` in `apps/docs`, plan
+  `docs/superpowers/plans/2026-12-19-docusaurus-site.md`): authored
+  presentation pages for learners and users, with the canonical Sun spec
+  (`docs/sun-language.md`) served verbatim at `/spec/sun-language`.
 
 ### Changed
 

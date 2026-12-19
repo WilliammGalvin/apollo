@@ -1,4 +1,4 @@
-.PHONY: build run server test clean
+.PHONY: build run server test docs clean
 
 build:
 	cmake -B build && cmake --build build
@@ -15,6 +15,9 @@ test: build
 	LD_LIBRARY_PATH=$(CURDIR)/build dune test
 	cd apps/server && go test ./...
 	npm test -w @apollo/typescript
+
+docs:
+	npm run build -w @apollo/docs
 
 clean:
 	rm -rf build

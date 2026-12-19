@@ -128,6 +128,22 @@ npm run dev -w @apollo/dashboard
 By default, the page expects the API server at `http://localhost:8080/api`;
 set `VITE_APOLLO_API_URL` to override it.
 
+### Documentation site
+
+The Docusaurus documentation site (`@apollo/docs`, in `apps/docs`) is a
+root npm workspace alongside the dashboard and TypeScript client. Install
+once at the repo root, then run it locally or build it:
+
+```bash
+npm install
+npm run start -w @apollo/docs
+npm run build -w @apollo/docs
+```
+
+`docs/sun-language.md` remains the canonical Sun spec; the site serves it
+verbatim at `/spec/sun-language` and authored pages link to it rather than
+restating it.
+
 ## API
 
 The Go server in `apps/server` exposes these endpoints. The paths, query

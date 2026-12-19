@@ -35,6 +35,9 @@ Apps must not duplicate FFI, endpoint, or driver logic.
 - `apps/dashboard` — React+Vite dashboard consuming `@apollo/typescript`
   (replaces the deleted Next.js `web/` app).
 - `editors/{vscode,nvim}` — Sun highlighting and LSP clients.
+- `apps/docs` — Docusaurus documentation site (`@apollo/docs`); authored
+  presentation pages in `apps/docs/docs`, canonical Sun spec served verbatim
+  via the `spec` docs instance at `/spec/sun-language`.
 - `docs/sun-language.md` — canonical Sun spec (token table, grammar, ranges, semantics).
 - `docs/superpowers/plans/` — overhaul plan and its open decisions.
 
@@ -59,8 +62,8 @@ make clean    # remove build/ and clean interpreter artifacts
 ```
 
 The dune project root is the repo root (`dune-project`); `npm install` at the
-repo root installs the `@apollo/typescript` and `@apollo/dashboard`
-workspaces.
+repo root installs the `@apollo/typescript`, `@apollo/dashboard`, and
+`@apollo/docs` workspaces.
 
 ## Recorded decisions
 
@@ -72,6 +75,18 @@ workspaces.
   (the dashboard build/dev scripts build the library first).
 - **Q13 (dashboard API URL, Task 9):** `VITE_APOLLO_API_URL` when set,
   otherwise `http://localhost:8080/api`.
+- **Documentation site (Docusaurus plan, Tasks 1–4):** the site lives at
+  `apps/docs` as the root npm workspace `@apollo/docs` (placement D1, following
+  the Q12 workspace pattern — not a top-level `website/`). Content sourcing:
+  authored presentation pages live in `apps/docs/docs`; the canonical
+  `docs/sun-language.md` is served verbatim via the second `spec` docs
+  instance at `/spec/sun-language` (D3) and is never forked into the site.
+  React-peer outcome (Task 1): `@docusaurus/core`/`@docusaurus/preset-classic`
+  3.10.2 resolved cleanly at the root install against the dashboard's React 19
+  (`react`/`react-dom` `^19.2.3`, peers `^18||^19`), so the separate-lockfile
+  fallback was not taken. The optional `make docs` target is chosen and runs
+  `npm run build -w @apollo/docs`; the docs build is deliberately not added to
+  `make test`.
 - **Task 12 (release readiness, no tag):** all packages versioned `0.1.0`.
   No CI workflow was created — CI is only added with owner approval. The Go
   module path in `apps/server/go.mod` is unchanged pending the deliberate
