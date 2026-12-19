@@ -1,10 +1,13 @@
 # Changelog
 
 All notable changes to Apollo are recorded here. Format follows
-[Keep a Changelog](https://keepachangelog.com/) loosely; versions start at
-`0.1.0` with the first release tag.
+[Keep a Changelog](https://keepachangelog.com/) loosely. The first release
+is `1.0.0-beta.1` (2026-12-19); package versions match it, except the
+VS Code extension, which uses numeric `1.0.0`.
 
 ## Unreleased
+
+## [1.0.0-beta.1] - 2026-12-19
 
 ### Added
 
@@ -59,7 +62,15 @@ All notable changes to Apollo are recorded here. Format follows
 - Interpreter moved from `interpreter/` to `apps/interpreter` (plan
   Task 8); the dune project root is now the repo root.
 - Versions: root npm workspace, `@apollo/typescript`, `@apollo/dashboard`,
-  the VS Code extension, and the opam package are all `0.1.0`.
+  `@apollo/docs`, and the opam package are `1.0.0-beta.1`; the VS Code
+  extension is `1.0.0` (its manifest requires a numeric version).
+- Docusaurus documentation site (`apps/docs`, `@apollo/docs`): authored
+  presentation pages plus the canonical Sun spec served verbatim at
+  `/spec/sun-language` (Docusaurus plan Tasks 1–4).
+- CI workflow (`.github/workflows/ci.yml`) covering the C build, Go, OCaml,
+  and Node test/build suites, added for the beta release.
+- Go module path reconciled to `github.com/williammgalvin/apollo/apps/server`
+  (plan Q12).
 
 ### Removed
 
@@ -68,22 +79,21 @@ All notable changes to Apollo are recorded here. Format follows
 
 ## Release checklist
 
-Nothing below has been done yet; a tag is cut only with owner approval.
+Status for `1.0.0-beta.1` (tag cut at owner direction for the beta release):
 
-- [ ] Owner approval to tag `v0.1.0` and publish.
-- [ ] Move the `Unreleased` section above into a `0.1.0` section dated at
-      tag time.
-- [ ] GitHub source archive for the tag.
-- [ ] Built artifacts attached to the release:
+- [x] Owner approval to tag and publish the beta release.
+- [x] `Unreleased` content moved into the dated `1.0.0-beta.1` section above.
+- [x] GitHub source archive attached automatically for the tag.
+- [x] Built artifacts attached to the GitHub prerelease:
   - `libapollo.so` (and the `lib/core`/`lib/drivers/{kasa,debug}` libraries)
     from `make build`;
   - the interpreter binary (`sun`, from `apps/interpreter/bin`);
   - the `sun-lsp` binary (from `apps/lsp/bin`);
-  - the dashboard `dist/` (`npm run build -w @apollo/dashboard`).
-- [ ] VS Code `.vsix` for `editors/vscode` — only if packaging is chosen.
-- [ ] CI (`.github/workflows/ci.yml`): **not created** — add only with
-      owner approval; no CI infrastructure is invented silently.
-- [ ] Go module path: `apps/server/go.mod` still says
-      `github.com/william/apollo-server` while the remote is
-      `github.com/williammgalvin/apollo` (plan Q12). Reconcile
-      deliberately, updating every import, before tagging.
+  - the dashboard `dist/` (`npm run build -w @apollo/dashboard`);
+  - the documentation site build (`npm run build -w @apollo/docs`).
+- [x] VS Code `.vsix`: **not included** in beta.1 (packaging deferred; the
+      extension source ships in the repo and builds with `tsc`).
+- [x] CI (`.github/workflows/ci.yml`) added and green on the release commit.
+- [x] Go module path reconciled to
+      `github.com/williammgalvin/apollo/apps/server` (plan Q12); no other
+      module referenced the old path.

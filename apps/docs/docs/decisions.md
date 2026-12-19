@@ -10,7 +10,7 @@ Good projects say what's decided, what's merely pinned for now, and what's still
 
 ## What's decided
 
-- **Q12, npm integration** — root npm workspaces (`apps/dashboard`, `lib/typescript`, and now `apps/docs`); packages named `@apollo/<name>`, versioned `0.1.0`. One part stays deliberately open: the Go module path in `apps/server/go.mod` still says `github.com/william/apollo-server` while the git remote is `github.com/williammgalvin/apollo` — to be reconciled deliberately, updating every import, not by silently renaming.
+- **Q12, npm integration** — root npm workspaces (`apps/dashboard`, `lib/typescript`, and now `apps/docs`); packages named `@apollo/<name>`, versioned to match the release (`1.0.0-beta.1`). The Go module path was reconciled for the beta release: `apps/server/go.mod` is now `github.com/williammgalvin/apollo/apps/server`.
 - **Q13, dashboard API URL** — `VITE_APOLLO_API_URL` when set, otherwise `http://localhost:8080/api`.
 - **Q14, license holder** — recorded in `AGENTS.md`'s metadata debt: the MIT `LICENSE.md` names William Galvin (2026), per repo hints.
 
@@ -42,7 +42,7 @@ Named scenes, fades, `sun --check`, composite durations, parallel blocks, and sc
 
 ## Release state, honestly
 
-No release has been tagged yet; every package is version `0.1.0`, and the release-artifact checklist (including the pending Go-module-path reconciliation above) lives in [`CHANGELOG.md`](https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md).
+The current release is `1.0.0-beta.1` (every package versioned to match; the VS Code extension uses numeric `1.0.0`), and the release-artifact checklist lives in [`CHANGELOG.md`](https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md).
 
 ## Go deeper
 

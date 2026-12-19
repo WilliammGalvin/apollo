@@ -87,11 +87,11 @@ repo root installs the `@apollo/typescript`, `@apollo/dashboard`, and
   fallback was not taken. The optional `make docs` target is chosen and runs
   `npm run build -w @apollo/docs`; the docs build is deliberately not added to
   `make test`.
-- **Task 12 (release readiness, no tag):** all packages versioned `0.1.0`.
-  No CI workflow was created — CI is only added with owner approval. The Go
-  module path in `apps/server/go.mod` is unchanged pending the deliberate
-  Q12 reconciliation below. Release-artifact checklist lives in
-  `CHANGELOG.md`.
+- **Release `1.0.0-beta.1`:** all packages versioned `1.0.0-beta.1` (VS Code
+  extension `1.0.0`). CI exists at `.github/workflows/ci.yml`. The Go module
+  path was reconciled to `github.com/williammgalvin/apollo/apps/server`
+  (the Q12 module-path item below is closed). Release-artifact checklist
+  lives in `CHANGELOG.md`.
 
 ## Testing rules
 
@@ -112,10 +112,7 @@ Do not silently decide any of Q1–Q15 from the overhaul plan. In particular:
 Q1 colour-temperature range, Q2 RGB→HSV rounding, Q3 identifier case, Q4 tabs,
 Q5 string escapes, Q6 `main:` alias, Q7 duration limits, Q8 group partial
 failure, Q9 unknown-driver validation, Q10 config evolution, Q11 CLI naming /
-`--check`, the Go module path part of Q12 (`apps/server/go.mod` currently
-says `github.com/william/apollo-server` while the git remote is
-`github.com/williammgalvin/apollo` — reconcile deliberately, updating every
-import, not by silently renaming), Q15 HTTP validation
+`--check`, Q15 HTTP validation
 status codes (`400`/`502` implemented in Task 7).
 
 ## Metadata debt

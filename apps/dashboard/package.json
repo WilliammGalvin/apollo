@@ -1,6 +1,6 @@
 {
   "name": "@apollo/dashboard",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Apollo dashboard (React + Vite) over the @apollo/typescript client",
   "license": "MIT",

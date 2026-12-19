@@ -37,7 +37,7 @@ Every component in the repo, in the order the story introduces it. Each gets one
 Two honest caveats, sourced rather than invented:
 
 - Kasa support is legacy port 9999 behaviour only ([README](https://github.com/WilliammGalvin/apollo/blob/main/README.md)).
-- No release has been tagged yet; all packages are versioned `0.1.0` and the release checklist lives in [`CHANGELOG.md`](https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md).
+- The current release is `1.0.0-beta.1` (all packages versioned to match) and the release checklist lives in [`CHANGELOG.md`](https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md).
 
 We'd rather tell you that here than have you discover it with a screwdriver in hand.
 

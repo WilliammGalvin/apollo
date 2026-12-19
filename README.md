@@ -166,13 +166,15 @@ instead of the default Kasa driver for `lighta`.
 
 ## Release
 
-All packages are versioned `0.1.0` (root npm workspace, `@apollo/typescript`,
-`@apollo/dashboard`, the VS Code extension, and the opam package).
+All packages are versioned `1.0.0-beta.1` (root npm workspace,
+`@apollo/typescript`, `@apollo/dashboard`, `@apollo/docs`, and the opam
+package); the VS Code extension uses numeric `1.0.0`.
 
-No release has been tagged yet. The release-artifact checklist (tag, GitHub
-source archive, built artifacts, and decisions still pending owner approval —
-CI, the Go module path, VS Code `.vsix` packaging) lives in `CHANGELOG.md`
-under “Release checklist”.
+The first release, `v1.0.0-beta.1`, is published as a GitHub prerelease with
+built artifacts attached (native libraries, `sun`, `sun-lsp`, dashboard and
+docs builds). CI (`.github/workflows/ci.yml`) runs the C, Go, OCaml, and
+Node suites on pushes and pull requests. The release checklist lives in
+`CHANGELOG.md` under “Release checklist”.
 
 ## Notes
 

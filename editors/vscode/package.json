@@ -2,7 +2,7 @@
   "name": "apollo-sun",
   "displayName": "Sun (Apollo)",
   "description": "Sun language highlighting for Apollo scene scripts.",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "publisher": "apollo",
   "license": "MIT",
   "engines": {

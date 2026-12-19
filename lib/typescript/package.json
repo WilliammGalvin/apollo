@@ -1,6 +1,6 @@
 {
   "name": "@apollo/typescript",
-  "version": "0.1.0",
+  "version": "1.0.0-beta.1",
   "private": true,
   "description": "Browser-safe TypeScript HTTP client for the Apollo light server",
   "license": "MIT",

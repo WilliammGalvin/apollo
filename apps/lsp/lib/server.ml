@@ -453,7 +453,7 @@ let rec handle t msg =
                       ("documentSymbolProvider", Bool true);
                     ] );
                 ( "serverInfo",
-                  obj [ ("name", Str "sun-lsp"); ("version", Str "0.1.0") ] );
+                  obj [ ("name", Str "sun-lsp"); ("version", Str "1.0.0-beta.1") ] );
               ]
           in
           ([ response id result ], None)
