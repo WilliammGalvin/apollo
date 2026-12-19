@@ -42,7 +42,7 @@ export default function Home(): ReactNode {
               fontSize: '2.75rem',
               lineHeight: 1.15,
               fontWeight: 700,
-              color: '#1c1917',
+              color: 'var(--ifm-font-color-base)',
               marginBottom: '1rem',
             }}>
             One small, standard way to describe a light
@@ -52,7 +52,7 @@ export default function Home(): ReactNode {
               fontFamily: "Georgia, 'Times New Roman', serif",
               fontSize: '1.2rem',
               lineHeight: 1.5,
-              color: '#57534e',
+              color: 'var(--ifm-font-color-secondary)',
               margin: '0 auto 2rem',
               maxWidth: '42rem',
             }}>
@@ -72,9 +72,9 @@ export default function Home(): ReactNode {
               to="/docs/quickstart"
               style={{
                 display: 'inline-block',
-                backgroundColor: '#1c1917',
-                color: '#fdfcf9',
-                border: '1px solid #1c1917',
+                backgroundColor: 'var(--ifm-font-color-base)',
+                color: 'var(--ifm-background-color)',
+                border: '1px solid var(--ifm-font-color-base)',
                 borderRadius: '999px',
                 padding: '0.65rem 1.5rem',
                 fontWeight: 600,
@@ -87,8 +87,8 @@ export default function Home(): ReactNode {
               style={{
                 display: 'inline-block',
                 backgroundColor: 'transparent',
-                color: '#1c1917',
-                border: '1px solid #e7e5e4',
+                color: 'var(--ifm-font-color-base)',
+                border: '1px solid var(--apollo-hairline)',
                 borderRadius: '999px',
                 padding: '0.65rem 1.5rem',
                 fontWeight: 600,
@@ -109,14 +109,14 @@ export default function Home(): ReactNode {
                   display: 'flex',
                   gap: '1.25rem',
                   alignItems: 'baseline',
-                  borderTop: '1px solid #e7e5e4',
+                  borderTop: '1px solid var(--apollo-hairline)',
                   padding: '1.25rem 0',
                 }}>
                 <span
                   style={{
                     fontFamily:
                       "ui-monospace, 'SF Mono', Menlo, Consolas, monospace",
-                    color: '#b45309',
+                    color: 'var(--ifm-color-primary)',
                     fontSize: '0.95rem',
                     minWidth: '2rem',
                   }}>
@@ -129,7 +129,7 @@ export default function Home(): ReactNode {
                       fontFamily: "Georgia, 'Times New Roman', serif",
                       fontSize: '1.3rem',
                       fontWeight: 700,
-                      color: '#1c1917',
+                      color: 'var(--ifm-font-color-base)',
                       textDecoration: 'none',
                     }}>
                     {entry.title}
@@ -137,7 +137,7 @@ export default function Home(): ReactNode {
                   <p
                     style={{
                       margin: '0.35rem 0 0',
-                      color: '#57534e',
+                      color: 'var(--ifm-font-color-secondary)',
                       lineHeight: 1.55,
                     }}>
                     {entry.text}

@@ -6,10 +6,11 @@ const config: Config = {
   tagline: 'Apollo documentation',
   favicon: 'img/favicon.svg',
 
-  // Placeholder GitHub Pages values per plan D2; finalized in the gated
-  // deployment task (Task 5).
+  // Served from the domain root (local `serve` and any root deployment).
+  // If this is ever deployed as a GitHub Pages *project* site instead,
+  // baseUrl must become '/apollo/' — see plan D2 (deployment is gated).
   url: 'https://williammgalvin.github.io',
-  baseUrl: '/apollo/',
+  baseUrl: '/',
 
   organizationName: 'WilliammGalvin',
   projectName: 'apollo',

@@ -38,6 +38,7 @@
 
   --prism-background-color: #faf6ef;
   --ifm-code-background: #faf6ef;
+  --apollo-hairline: #e7e5e4;
 }
 
 [data-theme='dark'] {
@@ -55,8 +56,38 @@
 
   --ifm-navbar-background-color: #1c1917;
   --ifm-footer-background-color: #1c1917;
+  --ifm-footer-link-hover-color: #fbbf24;
 
-  --prism-background-color: #292524;
+  /* Semantic colors: the light-mode values are unreadable on charcoal. */
+  --ifm-color-success: #34d399;
+  --ifm-color-danger: #f87171;
+  --ifm-color-warning: #fbbf24;
+  --ifm-color-info: #a8a29e;
+
+  /* Surfaces the light theme gets for free from its paper ground. */
+  --ifm-hover-overlay: rgba(231, 229, 228, 0.08);
+  --ifm-contents-border-color: #44403c;
+  --ifm-table-border-color: #44403c;
+  --ifm-hr-border-color: #44403c;
+  --ifm-menu-color: #a8a29e;
+  --ifm-menu-color-active: #fbbf24;
+  --ifm-menu-color-background-active: rgba(245, 158, 11, 0.14);
+  --ifm-menu-color-background-hover: rgba(231, 229, 228, 0.08);
+  --ifm-breadcrumb-color-base: #a8a29e;
+  --ifm-breadcrumb-color-active: #fbbf24;
+  --ifm-pagination-nav-color-hover: #fbbf24;
+  --ifm-input-background-color: #292524;
+  --ifm-input-color: #e7e5e4;
+  --ifm-input-border-color: #44403c;
+  --ifm-dropdown-background-color: #292524;
+  --ifm-dropdown-link-color: #e7e5e4;
+  --ifm-dropdown-link-hover-background-color: rgba(245, 158, 11, 0.12);
+  --ifm-scrollbar-track-background-color: #292524;
+  --ifm-scrollbar-thumb-background-color: #57534e;
+  --apollo-hairline: #44403c;
+
+  /* Dracula token colors need their own canvas, not warm charcoal. */
+  --prism-background-color: #282a36;
   --ifm-code-background: #292524;
 }
 
@@ -76,6 +107,12 @@
 
 [data-theme='dark'] .theme-code-block {
   border-color: #44403c;
+}
+
+/* The dark-styled footer keeps our ink ground in both modes (the preset
+   otherwise substitutes its own blue-gray). */
+.footer {
+  background-color: var(--ifm-footer-background-color);
 }
 
 /* Callouts: plain paper text with a 4px amber left rule, no tint fills. */
