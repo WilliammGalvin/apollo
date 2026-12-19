@@ -37,6 +37,21 @@ const config: Config = {
     ],
   ],
 
+  plugins: [
+    [
+      '@docusaurus/plugin-content-docs',
+      {
+        id: 'spec',
+        path: '../../docs',
+        routeBasePath: 'spec',
+        include: ['sun-language.md'],
+        sidebarPath: './sidebarsSpec.js',
+        editUrl: ({docPath}: {docPath: string}) =>
+          `https://github.com/WilliammGalvin/apollo/blob/main/docs/${docPath}`,
+      },
+    ],
+  ],
+
   themeConfig: {
     colorMode: {
       defaultMode: 'light',
@@ -56,6 +71,7 @@ const config: Config = {
           label: 'Docs',
           position: 'left',
         },
+        {to: '/spec/sun-language', label: 'Sun spec', position: 'left'},
       ],
     },
     footer: {
