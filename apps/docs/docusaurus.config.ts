@@ -8,15 +8,15 @@ const config: Config = {
     'Control smart lights with Sun scripts, an HTTP API, and a dashboard',
   favicon: 'img/favicon.svg',
 
-  // Hosted on Vercel (see /vercel.json at the repo root), served from the
-  // domain root. `url` is only used for canonical/OpenGraph/sitemap URLs;
-  // derive it from the build environment rather than hard-coding a domain.
-  // The local fallback keeps `npm run build`/`serve` working off Vercel.
+  // Hosted on Vercel (see /vercel.json at the repo root) at
+  // https://apollo.williamgalvin.me, served from the domain root. `url`
+  // is only used for canonical/OpenGraph/sitemap URLs; preview builds
+  // override it from the Vercel environment.
   url: process.env.VERCEL_PROJECT_PRODUCTION_URL
     ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
     : process.env.VERCEL_URL
       ? `https://${process.env.VERCEL_URL}`
-      : 'https://williammgalvin.github.io',
+      : 'https://apollo.williamgalvin.me',
   baseUrl: '/',
 
   organizationName: 'WilliammGalvin',
@@ -148,11 +148,11 @@ const config: Config = {
           items: [
             {
               label: 'GitHub repository',
-              href: 'https://github.com/williammgalvin/apollo',
+              href: 'https://github.com/WilliammGalvin/apollo',
             },
             {
               label: 'Changelog',
-              href: 'https://github.com/williammgalvin/apollo/blob/main/CHANGELOG.md',
+              href: 'https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md',
             },
           ],
         },

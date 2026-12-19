@@ -8,7 +8,7 @@ Apollo has one small C core. Sun scripts, the HTTP API, the dashboard,
 and your editor all go through that core, and a driver decides whether
 a command reaches a bulb or is only printed.
 
-[Documentation](docs/intro.md) &nbsp; [Sun language reference](docs/sun-language.md) &nbsp; [Changelog](CHANGELOG.md) &nbsp; [License](LICENSE.md)
+[apollo.williamgalvin.me](https://apollo.williamgalvin.me) &nbsp; [Documentation](docs/intro.md) &nbsp; [Sun language reference](docs/sun-language.md) &nbsp; [Changelog](CHANGELOG.md) &nbsp; [License](LICENSE.md)
 
 </div>
 
