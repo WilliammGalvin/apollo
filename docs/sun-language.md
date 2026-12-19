@@ -41,35 +41,124 @@ start:
 | Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb` | Command words and loop/colour keywords. |
 | Durations | `<integer><unit>` where unit is `ms`, `s`, or `m` (e.g. `500ms`, `5s`, `1m`) | A unit is required; a bare integer after `wait` is invalid. Durations are normalized to milliseconds internally. |
 | Integers | Non-negative decimal literals in declarations and commands; loop counts are non-negative | Range-checked by the semantic checker (below). |
-| Strings | Double-quoted, e.g. `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. Escape handling is an open decision (Q5). |
-| Identifiers | Device, colour, and group names, e.g. `A`, `warm`, `all` | Targets are device or flat-group names. Case handling is an open decision (Q3). |
+| Strings | Double-quoted, e.g. `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. No escapes (implementation pin for the still-open Q5). |
+| Identifiers | Device, colour, and group names, e.g. `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and significant (implementation pin for the still-open Q3). |
 | Comments | `%` to end of line | Line comments only. |
 | Punctuation | `[` `]` `,` `=` `:` | Brackets/commas in device and group declarations; `=` in `@color`/`@group`; `:` after `start:` and `loop …:`. |
-| Indentation | Leading spaces group block statements | Loop bodies are indented blocks. Tab handling is an open decision (Q4). |
+| Indentation | Leading spaces group block statements | Loop bodies are indented blocks. Only spaces indent; tabs are skipped characters (implementation pin for the still-open Q4). |
 
 Old-syntax tokens (`#device`, `#color`, `main:`) are no longer accepted:
 the overhaul migration (Task 4) replaced them with the `@` directives and
 `start:` (no `main:` alias unless Q6 selects one).
 
-## Grammar (informal)
+## Formal grammar
+
+This section is normative. It formalizes the grammar the implementation
+already follows (`apps/interpreter/lib/lexer/lexer.ml` and
+`apps/interpreter/lib/parser/parser.mly`); where the implementation pins
+behaviour on a question that is still marked open below, the pin is stated
+explicitly and the question stays open. The grammar has two levels:
+lexical rules (characters to tokens, including indentation) and syntactic
+rules (tokens to programs, in EBNF). Range limits and name rules are
+static constraints, checked after parsing (Validation ranges).
+
+### Lexical grammar
+
+Matching is longest-match. On each line, spaces between tokens are
+skipped. A `%` starts a comment that runs to end of line; a comment-only
+line counts as a blank line. Blank lines are ignored everywhere.
 
 ```text
-program     := declaration* "start:" block
-declaration := "@device" IDENT "[" STRING "," INT "," STRING "]"
-             | "@color"  IDENT "=" "rgb" INT INT INT
-             | "@group"  IDENT "=" "[" IDENT ("," IDENT)* "]"
-block       := statement*            (indented under start:/loop)
-statement   := target "on"
-             | target "off"
-             | target "brightness" INT
-             | target "hsv" (IDENT | INT INT INT)
-             | target "temp" INT
-             | "wait" duration
-             | "log" STRING
-             | "loop" (INT | "inf") ":" block
-target      := IDENT                 (a declared device or group name)
-duration    := INT ("ms" | "s" | "m")
+letter      := "a" .. "z" | "A" .. "Z"
+digit       := "0" .. "9"
+word-char   := letter | "_" | digit | "."
+
+token       := "@" | "=" | "[" | "]" | "," | ":"
+             | keyword | STRING | DURATION | INT | IDENT
+keyword     := "device" | "color" | "group" | "start" | "loop" | "inf"
+             | "rgb" | "log" | "wait" | "on" | "off"
+             | "brightness" | "hsv" | "temp"
+STRING      := '"' { <any character except '"'> } '"'
+DURATION    := digit+ ("ms" | "s" | "m")
+INT         := digit+
+IDENT       := word-char+        (classified as below)
 ```
+
+Classification of a maximal `word-char+` run, in order: a run of digits
+only is an `INT`; digits followed by `ms`, `s`, or `m` (and nothing else)
+is a `DURATION`, normalized to milliseconds (`n` = `n` ms,
+`n"s"` = `n * 1000` ms, `n"m"` = `n * 60000` ms); a run matching a keyword
+above case-insensitively is that keyword token; anything else is an
+`IDENT`. Consequences that follow from these rules (each verified against
+the implementation): `120min` is a single `IDENT`, not a duration;
+identifiers may start with a digit, `_`, or `.` (e.g. `my.light`); keyword
+recognition is case-insensitive (`START`, `Brightness` are keywords) while
+identifier case is preserved and significant (`A` and `a` are different
+names). Keyword case handling is the implementation pin for Q3, pending
+owner confirmation.
+
+`STRING` has no escape processing (pin for Q5, pending confirmation): a
+backslash is an ordinary character, the next `"` ends the string, and a
+string may span lines.
+
+Indentation is significant and Python-style. The block structure is
+recovered from leading spaces alone: increasing the indentation of a
+non-blank line emits a newline plus an indent marker, decreasing it emits
+dedent markers, and equal indentation emits a newline. `start:` and
+`loop ...:` headers must be followed by a more-indented block. Tabs do
+not count as indentation (pin for Q4, pending confirmation); a
+tab-indented line therefore has indentation 0 and is a parse error inside
+a block.
+
+Any other character — including `#`, `-`, and tab — is silently skipped
+by the lexer (implementation pin, pending owner confirmation). In
+particular there is no negative literal: `-50` lexes as `50`.
+
+### Syntactic grammar
+
+Terminals in quotes are tokens; `eol` is the end-of-line boundary
+(including any indent/dedent markers). Declarations and statements are
+line-oriented; blank lines may appear between them.
+
+```text
+program        := { declaration } start-block
+declaration    := device-decl | color-decl | group-decl
+
+device-decl    := "@" "device" IDENT "[" STRING "," INT "," STRING "]" eol
+color-decl     := "@" "color" IDENT "=" "rgb" INT INT INT eol
+group-decl     := "@" "group" IDENT "=" "[" IDENT { "," IDENT } "]" eol
+
+start-block    := "start:" eol indent block dedent
+block          := statement { eol statement }        (non-empty)
+statement      := "log" STRING
+                | "wait" DURATION
+                | target "on"
+                | target "off"
+                | target "brightness" INT
+                | target "hsv" (IDENT | INT INT INT)
+                | target "temp" INT
+                | "loop" (INT | "inf") ":" eol indent block dedent
+target         := IDENT
+```
+
+At the token level this is exactly the implemented grammar: a program is
+zero or more declarations, then `start` `:` newline indent, a non-empty
+block, dedent, and end of input. A block (the `start:` body and every
+loop body) must contain at least one statement.
+
+Static constraints (enforced by the shared checker, not the grammar):
+
+- Device and group names share one target namespace: no duplicates
+  within it. Colour names form a separate namespace: no duplicate colour
+  names, but a colour may share its name with a device or group.
+- Every target, group member, and named colour must be declared
+  somewhere in the program (declaration order is not significant).
+- Group members are devices declared in the program — groups are flat;
+  a group name is not a valid member.
+- Driver names in `@device` must be in the known set {`"kasa"`,
+  `"debug"`} (implementation pin for Q9, pending confirmation).
+- Numeric ranges as listed in Validation ranges below. Colour
+  temperature has no range (Q1).
 
 Facts:
 
@@ -99,9 +188,10 @@ A program that fails checking must never reach a device.
 | Colour temperature | **Open (Q1)** — no agreed numeric range yet; do not invent one |
 
 Checker rules beyond ranges: no duplicate device/group names (one target
-namespace), no duplicate colour names, every referenced device/group/colour
-must be declared, groups must reference declared devices. Driver-name
-validation (static known list vs. runtime-only) is open decision Q9.
+namespace), no duplicate colour names (a separate namespace), every
+referenced device/group/colour must be declared, groups must reference
+declared devices. Driver-name validation uses a static known list
+{`"kasa"`, `"debug"`} (implementation pin for the still-open Q9).
 
 ## Execution semantics
 
@@ -149,4 +239,12 @@ to 0 — pinned by `apps/interpreter/test/test_sun_color.ml`. Q6: no `main:`
 alias (clean break with the `@` migration; the plan retains an alias
 only if Q6 selects one). Q11: the CLI is `sun <file.sun>` and there is
 no `--check` mode in v1 (post-v1 per the plan). Q8: a group command
-aborts on the first failing member, naming the device.
+aborts on the first failing member, naming the device. Q3: keywords are
+matched case-insensitively and identifier case is preserved and
+significant. Q4: only spaces indent; tabs are skipped characters with no
+indentation effect. Q5: strings have no escapes; the next `"` ends a
+string. Q9: driver names are validated statically against the known set
+{`"kasa"`, `"debug"`} (`apps/interpreter/lib/check/sun_check.ml`).
+Unlisted characters (including `-`, so there is no negative literal) are
+skipped by the lexer; this behaviour is recorded in the lexical grammar
+above as an implementation pin, pending owner confirmation.
