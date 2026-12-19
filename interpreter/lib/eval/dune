@@ -1,3 +1,3 @@
 (library
  (name sun_eval)
- (libraries sun_parser sun_color ffi ctypes unix))
+ (libraries sun_parser sun_color apollo unix))

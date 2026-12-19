@@ -14,3 +14,7 @@
  (name test_sun_color)
  (libraries sun_color))
 
+(test
+ (name test_apollo)
+ (libraries apollo))
+
