@@ -1,5 +1,6 @@
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
+import {themes} from 'prism-react-renderer';
 
 const config: Config = {
   title: 'Apollo',
@@ -70,6 +71,14 @@ const config: Config = {
   ],
 
   themeConfig: {
+    // Code highlighting must follow the paper/ink theme: a light theme in
+    // light mode (the preset default renders a dark palette in both modes,
+    // clashing with the paper background). The matching canvas colors come
+    // from --prism-background-color in src/css/custom.css.
+    prism: {
+      theme: themes.github,
+      darkTheme: themes.dracula,
+    },
     colorMode: {
       defaultMode: 'light',
       respectPrefersColorScheme: true,
