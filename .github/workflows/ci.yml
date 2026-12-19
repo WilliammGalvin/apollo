@@ -23,12 +23,12 @@ jobs:
 
       - uses: ocaml/setup-ocaml@v3
         with:
-          opam-version: "2.2"
-          ocaml-compiler-version: "5.2"
-          dune-version: "latest"
+          ocaml-compiler: "5.2"
 
       - name: Install OCaml dependencies
-        run: opam install dune menhir sedlex ctypes ctypes-foreign ppx_deriving.show
+        run: |
+          eval $(opam env)
+          opam install dune menhir sedlex ctypes ctypes-foreign ppx_deriving.show
 
       - name: Build and test (native, OCaml, Go, TypeScript)
         run: |

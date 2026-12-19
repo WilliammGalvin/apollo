@@ -12,8 +12,13 @@ homepage: "https://github.com/williammgalvin/apollo"
 doc: "https://github.com/williammgalvin/apollo#readme"
 bug-reports: "https://github.com/williammgalvin/apollo/issues"
 depends: [
-  "dune" {>= "3.21"}
   "ocaml"
+  "dune" {>= "3.21"}
+  "menhir" {>= "20180523"}
+  "sedlex"
+  "ctypes"
+  "ctypes-foreign"
+  "ppx_deriving" {= "show"}
   "odoc" {with-doc}
 ]
 build: [

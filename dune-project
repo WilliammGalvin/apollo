@@ -22,7 +22,7 @@
  (version 1.0.0-beta.1)
  (synopsis "Apollo smart-light control with the Sun scene-runner interpreter")
  (description "Apollo is a smart-light control project built around a C lighting core, pluggable connectors/drivers, a Go HTTP API, an OCaml interpreter for the Sun lighting script language, and a dashboard. The Sun interpreter reads a Sun script and executes light commands against the native library.")
- (depends ocaml)
+ (depends ocaml dune menhir sedlex ctypes ctypes-foreign (ppx_deriving (= show)))
  (tags
   ("smart-lighting" "sun" "interpreter" "apollo")))
 
