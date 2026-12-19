@@ -30,6 +30,9 @@ jobs:
           eval $(opam env)
           opam install dune menhir sedlex ctypes ctypes-foreign ppx_deriving
 
+      - name: Install Node dependencies
+        run: npm ci
+
       - name: Build and test (native, OCaml, Go, TypeScript)
         run: |
           eval $(opam env)
@@ -37,7 +40,6 @@ jobs:
 
       - name: Build dashboard and documentation site
         run: |
-          npm ci
           npm run build -w @apollo/dashboard
           npm run build -w @apollo/docs
 
