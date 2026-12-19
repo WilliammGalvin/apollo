@@ -3,6 +3,7 @@
 build:
 	cmake -B build && cmake --build build
 	cd apps/interpreter && dune build
+	cd apps/lsp && dune build
 
 run: build
 	cd apps/interpreter && LD_LIBRARY_PATH=../../build dune exec bin/main.exe -- examples/finite.sun
