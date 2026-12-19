@@ -105,6 +105,17 @@
   border-radius: 8px;
 }
 
+/* Prism sets its canvas color inline (and Docusaurus redefines
+   --prism-background-color from the Prism theme), so pin the canvas to the
+   paper/Dracula tokens above explicitly. */
+.theme-code-block pre {
+  background-color: #faf6ef !important;
+}
+
+[data-theme='dark'] .theme-code-block pre {
+  background-color: #282a36 !important;
+}
+
 [data-theme='dark'] .theme-code-block {
   border-color: #44403c;
 }
