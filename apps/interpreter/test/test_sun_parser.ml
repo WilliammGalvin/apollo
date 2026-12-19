@@ -1,0 +1,178 @@
+(* Plain-assert parser tests (repo test style). Exits non-zero on failure.
+   Never runs devices: parsing (and checker, where noted) only. *)
+
+open Sun_parser
+open Ast
+
+let failures = ref 0
+
+let check name cond =
+  if cond then Printf.printf "ok - %s\n%!" name
+  else (
+    incr failures;
+    Printf.printf "FAIL - %s\n%!" name)
+
+let parse src =
+  try
+    let next_token = Sun_lexer.Lexer.tokenize ~fname:"test.sun" src in
+    let prog =
+      MenhirLib.Convert.Simplified.traditional2revised Parser.program
+        next_token
+    in
+    Ok prog
+  with
+  | Parser.Error -> Error "parse error"
+  | Failure msg -> Error msg
+
+let parse_ok name src =
+  match parse src with
+  | Ok prog ->
+      Printf.printf "ok - %s parses\n%!" name;
+      Some prog
+  | Error e ->
+      incr failures;
+      Printf.printf "FAIL - %s should parse (%s)\n%!" name e;
+      None
+
+let parse_err name src =
+  match parse src with
+  | Error _ -> Printf.printf "ok - %s rejected\n%!" name
+  | Ok _ ->
+      incr failures;
+      Printf.printf "FAIL - %s should be rejected\n%!" name
+
+let device_a = "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\n"
+let device_b = "@device B [ \"127.0.0.1\", 9999, \"debug\" ]\n"
+
+let () =
+  (* named colour parses (plan Task 4 Step 1) *)
+  (match
+     parse_ok "named colour"
+       (device_a ^ "@color red = rgb 255 0 0\nstart:\n  A hsv red\n")
+   with
+  | Some prog ->
+      check "one colour declared with rgb components"
+        (match prog.colours with
+        | [ c ] -> c.name = "red" && c.r = 255 && c.g = 0 && c.b = 0
+        | _ -> false);
+      check "hsv command references named colour"
+        (match prog.main with
+        | [ DeviceHsv (t, HsvNamed c) ] -> t.name = "A" && c.name = "red"
+        | _ -> false)
+  | None -> ());
+
+  (* loop inf parses (plan Task 4 Step 1); parse only, never executed *)
+  (match
+     parse_ok "loop inf"
+       (device_a ^ "start:\n  loop inf:\n    A on\n")
+   with
+  | Some prog ->
+      check "loop inf is Loop None"
+        (match prog.main with
+        | [ Loop (None, [ DeviceOn t ], _) ] -> t.name = "A"
+        | _ -> false)
+  | None -> ());
+
+  (* finite loop followed by a dedented statement (indent separator) *)
+  (match
+     parse_ok "loop 3 then dedented stmt"
+       (device_a ^ "start:\n  loop 3:\n    A brightness 50\n  A off\n")
+   with
+  | Some prog ->
+      check "finite loop body and following stmt"
+        (match prog.main with
+        | [ Loop (Some (3, _), [ DeviceBrightness (t, (50, _)) ], _);
+            DeviceOff t2 ] ->
+            t.name = "A" && t2.name = "A"
+        | _ -> false)
+  | None -> ());
+
+  (* nested finite loop *)
+  (match
+     parse_ok "nested loops"
+       (device_a
+       ^ "start:\n  loop 2:\n    loop 4:\n      A on\n    A off\n  A on\n")
+   with
+  | Some prog ->
+      check "nested loop shape"
+        (match prog.main with
+        | [ Loop (Some (2, _), [ Loop (Some (4, _), _, _); DeviceOff _ ], _);
+            DeviceOn _ ] ->
+            true
+        | _ -> false)
+  | None -> ());
+
+  (* bare wait rejected (plan Task 4 Step 1) *)
+  parse_err "bare wait" (device_a ^ "start:\n  wait 5\n");
+
+  (* durations normalized to milliseconds *)
+  (match
+     parse_ok "duration units"
+       (device_a ^ "start:\n  wait 500ms\n  wait 5s\n  wait 1m\n  wait 0s\n")
+   with
+  | Some prog ->
+      check "durations in ms"
+        (match prog.main with
+        | [ Wait (500, _); Wait (5000, _); Wait (60000, _); Wait (0, _) ] ->
+            true
+        | _ -> false)
+  | None -> ());
+
+  (* declarations in any order; @group parses *)
+  (match
+     parse_ok "group declaration any order"
+       ("@group all = [A, B]\n" ^ device_b ^ device_a
+       ^ "@color warm = rgb 255 180 80\nstart:\n  all on\n  A hsv warm\n")
+   with
+  | Some prog ->
+      check "group members"
+        (match prog.groups with
+        | [ g ] ->
+            g.name = "all" && List.map fst g.members = [ "A"; "B" ]
+        | _ -> false);
+      check "group target + named colour in body"
+        (match prog.main with
+        | [ DeviceOn t; DeviceHsv (_, HsvNamed c) ] ->
+            t.name = "all" && c.name = "warm"
+        | _ -> false);
+      check "parsed program passes checker"
+        (Sun_check.check_program prog = [])
+  | None -> ());
+
+  (* numeric hsv, temp, log, % comment *)
+  (match
+     parse_ok "numeric hsv/temp/log/comment"
+       (device_a
+       ^ "% a comment\nstart:\n  A hsv 120 100 100\n  A temp 2700\n"
+       ^ "  log \"hello\"\n")
+   with
+  | Some prog ->
+      check "numeric statements"
+        (match prog.main with
+        | [ DeviceHsv (_, HsvNumeric { h = (120, _); s = (100, _); v = (100, _) });
+            DeviceTemp (_, (2700, _));
+            Log ("hello", _) ] ->
+            true
+        | _ -> false)
+  | None -> ());
+
+  (* Q6 clean break: # directives and main: are old syntax (plan Tasks 3-4) *)
+  parse_err "hash directive"
+    "#device A [ \"127.0.0.1\", 9999, \"debug\" ]\nstart:\n  A on\n";
+  parse_err "main entry"
+    (device_a ^ "main:\n  A on\n");
+
+  (* checker integration: unknown colour fails before any device contact *)
+  (match
+     parse_ok "unknown colour parses syntactically"
+       (device_a ^ "start:\n  A hsv nope\n")
+   with
+  | Some prog ->
+      check "checker rejects unknown colour"
+        (Sun_check.check_program prog <> [])
+  | None -> ());
+
+  if !failures > 0 then (
+    Printf.printf "%d check(s) failed\n%!" !failures;
+    exit 1)
+  else Printf.printf "all checks passed\n%!"

@@ -1,0 +1,3 @@
+(library
+ (name apollo)
+ (libraries ctypes ctypes-foreign))

@@ -1,0 +1,19 @@
+% Wake-up scene (finite, debug driver): warm light ramps up in steps.
+% Each step is a separate statement because Sun v1 has no expressions.
+@device A [ "127.0.0.1", 9999, "debug" ]
+@color warm = rgb 255 180 80
+start:
+  log "wake up"
+  A on
+  A hsv warm
+  A brightness 10
+  wait 500ms
+  A brightness 25
+  wait 500ms
+  A brightness 50
+  wait 500ms
+  A brightness 75
+  wait 500ms
+  A brightness 100
+  wait 500ms
+  log "awake"

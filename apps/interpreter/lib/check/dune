@@ -1,0 +1,5 @@
+(library
+ (name sun_check)
+ (libraries sun_parser)
+ (preprocess
+  (pps ppx_deriving.show)))

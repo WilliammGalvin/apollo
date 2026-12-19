@@ -1,0 +1,14 @@
+% Migrated to Sun v1 syntax (@ directives, start:) in plan Task 4.
+% NOTE: this is the original infinite-loop sample against a real Kasa
+% device — never run it in automated tests. Use examples/finite.sun.
+@device A [ "10.88.111.62", 9999, "kasa" ]
+@device B [ "x", 9999, "debug" ]
+@color red = rgb 255 0 0
+@color blue = rgb 0 0 255
+start:
+  loop inf:
+    A hsv red
+    B hsv blue
+    wait 5s
+    A hsv blue
+    B hsv red

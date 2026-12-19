@@ -1,0 +1,4 @@
+(executable
+ (public_name sun-lsp)
+ (name main)
+ (libraries sun_lsp))

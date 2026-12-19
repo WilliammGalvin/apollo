@@ -1,0 +1,22 @@
+% Sun example corpus: one of each construct from docs/sun-language.md
+% (Highlighting fixture only -- never executed by automated checks.)
+@device A [ "10.88.111.62", 9999, "kasa" ]
+@device B [ "10.88.111.63", 9999, "debug" ]
+@color warm = rgb 255 180 80
+@group all = [A, B]
+start:
+  % comments run to the end of the line
+  all on
+  A off
+  A brightness 50
+  A hsv warm
+  A hsv 120 100 100
+  B temp 2700
+  log "scene starting"
+  wait 500ms
+  wait 5s
+  wait 1m
+  loop 3:
+    A brightness 50
+  loop inf:
+    all off

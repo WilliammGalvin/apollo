@@ -1,0 +1,17 @@
+% Finite debug-driver example: safe to run in automated checks
+% (debug driver, near-zero waits, no infinite loops).
+@device A [ "127.0.0.1", 9999, "debug" ]
+@device B [ "127.0.0.1", 9999, "debug" ]
+@color warm = rgb 255 180 80
+@group all = [A, B]
+start:
+  log "finite example"
+  all on
+  A hsv warm
+  B hsv 120 100 100
+  A brightness 50
+  wait 500ms
+  loop 3:
+    A brightness 80
+    wait 0s
+  all off
