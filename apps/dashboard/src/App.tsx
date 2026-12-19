@@ -20,14 +20,37 @@ export default function App() {
   // instead of silently becoming 0 (Number("") === 0).
   const [temp, setTemp] = useState("2700");
   const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tempError, setTempError] = useState<string | null>(null);
 
   // An empty device field falls back to the server default (`lighta`).
   const target = device.trim() === "" ? undefined : device.trim();
 
+  // Turn client/server failures into what to do next, not a raw message.
+  function describeError(err: unknown): string {
+    if (err instanceof ApolloError) {
+      if (err.status === undefined) {
+        return "Could not reach the Apollo server. Check that it is running (`make server`), then try again.";
+      }
+      if (err.status === 404) {
+        return `Unknown device${target ? ` \u201c${target}\u201d` : ""}. Check the device name and try again.`;
+      }
+      if (err.status === 502) {
+        return "The light did not accept the command. Check the device and driver, then try again.";
+      }
+      if (err.status === 400) {
+        return `The server rejected the value: ${err.message}. Check the value and try again.`;
+      }
+      return err.message;
+    }
+    return err instanceof Error ? err.message : String(err);
+  }
+
   async function run(label: string, action: () => Promise<void>): Promise<boolean> {
     setBusy(true);
+    setPending(label);
     setError(null);
     setMessage(null);
     try {
@@ -35,10 +58,11 @@ export default function App() {
       setMessage(`${label} sent${target ? ` to ${target}` : ""}.`);
       return true;
     } catch (err) {
-      setError(err instanceof ApolloError ? err.message : err instanceof Error ? err.message : String(err));
+      setError(describeError(err));
       return false;
     } finally {
       setBusy(false);
+      setPending(null);
     }
   }
 
@@ -52,10 +76,11 @@ export default function App() {
   async function applyTemp() {
     const trimmed = temp.trim();
     if (!/^-?\d+$/.test(trimmed)) {
-      setError("Enter a whole-number temperature value, then try again.");
+      setTempError("Enter a whole-number temperature value, then try again.");
       setMessage(null);
       return;
     }
+    setTempError(null);
     await run("Temperature", () => client.setColorTemp(target, Number(trimmed)));
   }
 
@@ -79,7 +104,7 @@ export default function App() {
       <section>
         <h2>Power</h2>
         <button type="button" disabled={busy} aria-pressed={isOn} onClick={() => void toggle()}>
-          {isOn ? "Turn off" : "Turn on"}
+          {pending === "On" || pending === "Off" ? "Sending\u2026" : isOn ? "Turn off" : "Turn on"}
         </button>
         <p className="hint">
           The API cannot read a light&rsquo;s current state, so this button reflects the last power
@@ -102,7 +127,7 @@ export default function App() {
           disabled={busy}
           onClick={() => void run("Brightness", () => client.setBrightness(target, brightness))}
         >
-          Apply brightness
+          {pending === "Brightness" ? "Sending\u2026" : "Apply brightness"}
         </button>
       </section>
 
@@ -110,12 +135,13 @@ export default function App() {
         <h2>Colour (HSV)</h2>
         <label>
           Hue {hue}
-          <input type="range" min={0} max={360} value={hue} onChange={(event) => setHue(Number(event.target.value))} />
+          <input type="range" aria-label="Hue" min={0} max={360} value={hue} onChange={(event) => setHue(Number(event.target.value))} />
         </label>
         <label>
           Saturation {saturation}
           <input
             type="range"
+            aria-label="Saturation"
             min={0}
             max={100}
             value={saturation}
@@ -124,7 +150,7 @@ export default function App() {
         </label>
         <label>
           Value {value}
-          <input type="range" min={0} max={100} value={value} onChange={(event) => setValue(Number(event.target.value))} />
+          <input type="range" aria-label="Value" min={0} max={100} value={value} onChange={(event) => setValue(Number(event.target.value))} />
         </label>
         <button
           type="button"
@@ -133,7 +159,7 @@ export default function App() {
             void run("HSV", () => client.setHsv(target, { h: hue, s: saturation, v: value }))
           }
         >
-          Apply colour
+          {pending === "HSV" ? "Sending\u2026" : "Apply colour"}
         </button>
       </section>
 
@@ -145,16 +171,25 @@ export default function App() {
             type="text"
             inputMode="numeric"
             value={temp}
-            onChange={(event) => setTemp(event.target.value)}
-            aria-describedby="temp-hint"
+            onChange={(event) => {
+              setTemp(event.target.value);
+              setTempError(null);
+            }}
+            aria-invalid={tempError !== null || undefined}
+            aria-describedby={tempError ? "temp-hint temp-error" : "temp-hint"}
           />
         </label>
         <p id="temp-hint" className="hint">
           Whole number only. Apollo does not yet define an accepted temperature range (open
           decision Q1), so no range is enforced here.
         </p>
+        {tempError ? (
+          <p id="temp-error" className="error">
+            {tempError}
+          </p>
+        ) : null}
         <button type="button" disabled={busy} onClick={() => void applyTemp()}>
-          Apply temperature
+          {pending === "Temperature" ? "Sending\u2026" : "Apply temperature"}
         </button>
       </section>
 
@@ -163,7 +198,11 @@ export default function App() {
           {error}
         </p>
       ) : null}
-      {message ? <p className="message">{message}</p> : null}
+      {message ? (
+        <p role="status" className="message">
+          {message}
+        </p>
+      ) : null}
     </main>
   );
 }
