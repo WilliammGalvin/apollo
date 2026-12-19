@@ -102,8 +102,16 @@ hardware-specific work at the bottom. Drivers register themselves under
 a name such as `kasa` or `debug`, and the core routes each command to
 the registered driver. To support new hardware, add a driver under
 `lib/drivers/<name>/`: the core and every app stay unchanged. See the
-[driver contract](lib/drivers/README.md) and
-[Architecture](docs/architecture.md).
+[driver contract](lib/drivers/README.md),
+[Architecture](docs/architecture.md), and
+[Drivers and the C interface](docs/drivers-and-c-interface.md) for how
+to build your own API on the same core.
+
+In plain terms: each connection type (Wi-Fi today, Bluetooth someday)
+gets its own driver, translating standard light commands into that
+bulb's protocol. One C interface stays fixed above the drivers, and
+FFI lets virtually any language call it. I arrived at this design
+while working out a standard library for my Cherry language.
 
 Two APIs sit over the same library. OCaml programs call it directly
 through `lib/ocaml`. Browsers cannot load `libapollo.so`, so web apps

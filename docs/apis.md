@@ -39,7 +39,7 @@ What to expect:
 No bulb handy? Run the server with the debug driver and it prints each
 command instead:
 
-```bash
+```bash title="Terminal"
 APOLLO_SERVER_DRIVER=debug make server
 ```
 
@@ -53,7 +53,7 @@ the server tried to send.
 `@apollo/typescript` (`lib/typescript`) wraps the server for browser
 code:
 
-```ts
+```ts title="TypeScript client example"
 import { createApolloClient, ApolloError } from "@apollo/typescript";
 
 const apollo = createApolloClient({ baseUrl: "http://localhost:8080/api" });
@@ -87,3 +87,5 @@ at `http://localhost:8080/api` unless you set `VITE_APOLLO_API_URL`.
 See [Quickstart](./quickstart.md) for the commands.
 
 For how these layers fit together, read [Architecture](./architecture.md).
+For the C interface both APIs sit on, and how to build your own API on
+it, see [Drivers and the C interface](./drivers-and-c-interface.md).

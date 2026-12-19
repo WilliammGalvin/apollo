@@ -23,13 +23,13 @@ sending them, so you need no bulb for any of it.
 
 Run this once, from the repository root:
 
-```bash
+```bash title="Terminal"
 npm install
 ```
 
 ## Build
 
-```bash
+```bash title="Terminal"
 make build
 ```
 
@@ -38,7 +38,7 @@ and `sun-lsp` with `dune`.
 
 ## Run the tests
 
-```bash
+```bash title="Terminal"
 make test
 ```
 
@@ -48,7 +48,7 @@ either.
 
 ## Run a scene
 
-```bash
+```bash title="Terminal"
 make run
 ```
 
@@ -59,7 +59,7 @@ To run a scene of your own, call the built binary directly. `make build`
 does not put it on your `PATH`, and it needs `build/` on
 `LD_LIBRARY_PATH` to find `libapollo.so`:
 
-```bash
+```bash title="Terminal"
 LD_LIBRARY_PATH=build _build/default/apps/interpreter/bin/main.exe <file.sun>
 ```
 
@@ -84,7 +84,7 @@ have been sent.
 
 ## Start the HTTP server
 
-```bash
+```bash title="Terminal"
 APOLLO_SERVER_DRIVER=debug make server
 ```
 
@@ -98,14 +98,14 @@ instead, for use with a real bulb. Endpoint details are on the
 
 With the server running, open a second terminal:
 
-```bash
+```bash title="Terminal"
 npm run dev -w @apollo/dashboard
 ```
 
 The dashboard expects the API at `http://localhost:8080/api`. To point
 it elsewhere, set `VITE_APOLLO_API_URL`:
 
-```bash
+```bash title="Terminal"
 VITE_APOLLO_API_URL=http://localhost:8080/api npm run dev -w @apollo/dashboard
 ```
 

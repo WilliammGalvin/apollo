@@ -47,6 +47,7 @@ const config: Config = {
             'sun-examples.md',
             'sun-language.md',
             'architecture.md',
+            'drivers-and-c-interface.md',
             'apis.md',
             'editors.md',
           ],
@@ -132,6 +133,10 @@ const config: Config = {
             {
               label: 'Architecture',
               to: '/docs/architecture',
+            },
+            {
+              label: 'Drivers and the C interface',
+              to: '/docs/drivers-and-c-interface',
             },
             {
               label: 'APIs',

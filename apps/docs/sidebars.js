@@ -34,6 +34,11 @@ const sidebars = {
       collapsed: false,
       items: [
         {type: 'doc', id: 'architecture', label: 'Architecture'},
+        {
+          type: 'doc',
+          id: 'drivers-and-c-interface',
+          label: 'Drivers and the C interface',
+        },
         {type: 'doc', id: 'apis', label: 'APIs'},
         {type: 'doc', id: 'editors', label: 'Editors and LSP'},
       ],

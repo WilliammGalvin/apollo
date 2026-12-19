@@ -16,7 +16,7 @@ execution does.
 
 ## Example
 
-```sun
+```sun title="example.sun"
 % comment
 @device A [ "10.88.111.62", 9999, "kasa" ]
 @color warm = rgb 255 180 80
@@ -63,7 +63,7 @@ Matching is longest-match. On each line, spaces between tokens are
 skipped. A `%` starts a comment that runs to end of line; a comment-only
 line counts as a blank line. Blank lines are ignored everywhere.
 
-```text
+```text title="Lexical grammar"
 letter      := "a" .. "z" | "A" .. "Z"
 digit       := "0" .. "9"
 word-char   := letter | "_" | digit | "."
@@ -115,7 +115,7 @@ Terminals in quotes are tokens; `eol` is the end-of-line boundary
 (including any indent or dedent markers). Declarations and statements
 are line-oriented; blank lines may appear between them.
 
-```text
+```text title="Syntactic grammar"
 program        := { declaration } start-block
 declaration    := device-decl | color-decl | group-decl
 

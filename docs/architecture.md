@@ -46,7 +46,9 @@ To support new hardware, add a directory under `lib/drivers/<name>/`
 that implements the connector interface and registers a name. The core
 and every app stay as they are. The
 [driver contract](https://github.com/WilliammGalvin/apollo/blob/main/lib/drivers/README.md)
-lists the functions a driver must provide.
+lists the functions a driver must provide. To build your own API on
+the same interface instead, see
+[Drivers and the C interface](./drivers-and-c-interface.md).
 
 ## Try it with no hardware
 

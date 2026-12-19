@@ -14,7 +14,7 @@ Here is a scene, shortened from
 [`finite.sun`](https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/finite.sun)
 in the repository:
 
-```sun
+```sun title="finite.sun (shortened)"
 @device A [ "127.0.0.1", 9999, "debug" ]
 @color warm = rgb 255 180 80
 @group all = [A, B]
@@ -58,7 +58,7 @@ codes.
 uses the same declarations and sends each command to the group instead
 of to a single device:
 
-```sun
+```sun title="groups.sun (shortened)"
 @group all = [A, B]
 start:
   all on
