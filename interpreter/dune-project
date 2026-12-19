@@ -7,22 +7,22 @@
 (generate_opam_files true)
 
 (source
- (github username/reponame))
+ (github williammgalvin/apollo))
 
-(authors "Author Name <author@example.com>")
+(authors "William Galvin <liam.galvin@bell.net>")
 
-(maintainers "Maintainer Name <maintainer@example.com>")
+(maintainers "William Galvin <liam.galvin@bell.net>")
 
-(license LICENSE)
+(license MIT)
 
-(documentation https://url/to/documentation)
+(documentation https://github.com/williammgalvin/apollo#readme)
 
 (package
  (name interpreter)
- (synopsis "A short synopsis")
- (description "A longer description")
+ (synopsis "Apollo smart-light control with the Sun scene-runner interpreter")
+ (description "Apollo is a smart-light control project built around a C lighting core, pluggable connectors/drivers, a Go HTTP API, an OCaml interpreter for the Sun lighting script language, and a dashboard. The Sun interpreter reads a Sun script and executes light commands against the native library.")
  (depends ocaml)
  (tags
-  ("add topics" "to describe" your project)))
+  ("smart-lighting" "sun" "interpreter" "apollo")))
 
 ; See the complete stanza docs at https://dune.readthedocs.io/en/stable/reference/dune-project/index.html

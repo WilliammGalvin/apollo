@@ -1,25 +1,51 @@
 # Apollo
 
-Apollo is a smart-light control project built around a C lighting core, pluggable connectors, a Go HTTP API, an OCaml interpreter for a simple lighting script language, and a Next.js dashboard.
+Apollo is a smart-light control project built around a C lighting core, pluggable drivers/connectors, a Go HTTP API, an OCaml interpreter for the `Sun` lighting script language, and a dashboard.
+
+> **Migration in progress:** Apollo is being restructured into a layered
+> architecture — drivers → C interface → OCaml/TypeScript APIs → apps (see
+> `docs/superpowers/plans/2026-12-18-apollo-overhaul.md` and `AGENTS.md`).
+> The layout described below is the **target** layout; items marked
+> “currently” still live at their old paths in this tree. Sun syntax is also
+> migrating from `#`/`main:` to `@`/`start:` (canonical spec:
+> `docs/sun-language.md`).
 
 ## What’s in the repo
 
+Current tree:
+
 - `lib/core`: shared C library for light control and connector registration.
-- `lib/connectors/kasa`: TP-Link Kasa connector implementation.
-- `lib/connectors/debug`: local debug connector that prints commands instead of sending them.
-- `server`: Go HTTP server that exposes a simple REST API for lights.
-- `interpreter`: OCaml interpreter for the `Sun` script language.
-- `web`: Next.js frontend for toggling a light through the API.
+- `lib/connectors/kasa`: TP-Link Kasa connector implementation (target: `lib/drivers/kasa`).
+- `lib/connectors/debug`: local debug connector that prints commands instead of sending them (target: `lib/drivers/debug`).
+- `server`: Go HTTP server that exposes a simple REST API for lights (target: `apps/server`).
+- `interpreter`: OCaml interpreter for the `Sun` script language (target: `apps/interpreter`, with the reusable OCaml API extracted to `lib/ocaml`).
+- `web`: Next.js frontend for toggling a light through the API (target: React+Vite `apps/dashboard`, consuming a TypeScript API in `lib/typescript`).
+
+Target additions: `apps/lsp` (`sun-lsp` language server) and
+`editors/{vscode,nvim}` highlighting, both mirroring `docs/sun-language.md`.
 
 ## Architecture
 
-The C layer defines an `apollo_light_t` plus a connector interface. Connectors register themselves under a name such as `kasa` or `debug`, and the core library uses them to build and send light commands.
+Target layering is strict: **drivers → C interface → OCaml/TypeScript API →
+apps**. Apps must not duplicate FFI, endpoint, or driver logic.
 
-The Go server embeds the native libraries through cgo and exposes endpoints like `/api/on`, `/api/off`, `/api/brightness`, `/api/hsv`, and `/api/temp`.
+The C layer (`lib/core`) defines an `apollo_light_t` plus a connector
+interface. Drivers register themselves under a name such as `kasa` or `debug`,
+and the core library uses them to build and send light commands. New hardware
+is a new driver under `lib/drivers/<name>/`; core and callers stay unchanged.
 
-The interpreter reads a `Sun` script and executes light commands against the native library. The sample script lives at `interpreter/scripts/main.sun`.
+Above the C interface sit two APIs over the same library: an OCaml API
+(`lib/ocaml`, module `Apollo`) for OCaml consumers, and a Go server
+(`apps/server`) fronting the C API over HTTP for the TypeScript API
+(`lib/typescript`), which the React+Vite dashboard (`apps/dashboard`)
+consumes. Browsers use the TypeScript API — they cannot call `libapollo.so`
+directly.
 
-The web app is a minimal dashboard that talks to `http://localhost:8080/api`.
+The Sun interpreter (`apps/interpreter`) and the language server (`apps/lsp`)
+share one OCaml frontend (lexer, parser, AST with ranges, semantic checker);
+editor support lives in `editors/{vscode,nvim}`.
+
+Today, the Go server embeds the native libraries through cgo and exposes endpoints like `/api/on`, `/api/off`, `/api/brightness`, `/api/hsv`, and `/api/temp`. The interpreter reads a `Sun` script and executes light commands against the native library; the sample script lives at `interpreter/scripts/main.sun`. The current web app in `web/` is a minimal Next.js dashboard that talks to `http://localhost:8080/api`.
 
 ## Prerequisites
 
@@ -37,7 +63,8 @@ Build the native libraries and the OCaml interpreter from the repository root:
 make build
 ```
 
-This runs CMake for the C libraries and `dune build` inside `interpreter/`.
+This runs CMake for the C libraries and `dune build` inside `interpreter/`
+(target: `apps/interpreter`, once the directory migration lands).
 
 ## Run
 
@@ -59,6 +86,9 @@ The server listens on `:8080` and currently initializes a light named `lighta`.
 
 ## Frontend
 
+The current dashboard is the Next.js app in `web/` (target: React+Vite in
+`apps/dashboard`, consuming the TypeScript API in `lib/typescript`).
+
 Start the dashboard in `web/`:
 
 ```bash
@@ -71,7 +101,10 @@ By default, the page expects the API server at `http://localhost:8080`.
 
 ## API
 
-The Go server exposes these endpoints:
+The Go server (target: `apps/server`) exposes these endpoints. The paths and
+query contract are preserved through the overhaul; tighter validation
+(`400` on missing/invalid numeric params, `502` on device-command failure) is
+planned — see `AGENTS.md` open decision Q15:
 
 - `GET /api/on?name=<device>`
 - `GET /api/off?name=<device>`
