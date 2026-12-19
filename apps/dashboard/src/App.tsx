@@ -16,7 +16,9 @@ export default function App() {
   const [hue, setHue] = useState(120);
   const [saturation, setSaturation] = useState(100);
   const [value, setValue] = useState(100);
-  const [temp, setTemp] = useState(2700);
+  // Kept as text so an empty or non-integer field can be rejected here
+  // instead of silently becoming 0 (Number("") === 0).
+  const [temp, setTemp] = useState("2700");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,26 +49,49 @@ export default function App() {
     }
   }
 
+  async function applyTemp() {
+    const trimmed = temp.trim();
+    if (!/^-?\d+$/.test(trimmed)) {
+      setError("Enter a whole-number temperature value, then try again.");
+      setMessage(null);
+      return;
+    }
+    await run("Temperature", () => client.setColorTemp(target, Number(trimmed)));
+  }
+
   return (
     <main className="page">
       <h1>Apollo Dashboard</h1>
 
       <label>
         Device
-        <input value={device} onChange={(event) => setDevice(event.target.value)} placeholder="lighta" />
+        <input
+          value={device}
+          onChange={(event) => setDevice(event.target.value)}
+          placeholder="lighta"
+          aria-describedby="device-hint"
+        />
       </label>
+      <p id="device-hint" className="hint">
+        Leave empty to use the server default device (<code>lighta</code>).
+      </p>
 
       <section>
         <h2>Power</h2>
-        <button type="button" disabled={busy} onClick={() => void toggle()}>
+        <button type="button" disabled={busy} aria-pressed={isOn} onClick={() => void toggle()}>
           {isOn ? "Turn off" : "Turn on"}
         </button>
+        <p className="hint">
+          The API cannot read a light&rsquo;s current state, so this button reflects the last power
+          command sent from this page in this session &mdash; not verified device state.
+        </p>
       </section>
 
       <section>
         <h2>Brightness: {brightness}</h2>
         <input
           type="range"
+          aria-label="Brightness"
           min={0}
           max={100}
           value={brightness}
@@ -115,14 +140,20 @@ export default function App() {
       <section>
         <h2>Colour temperature</h2>
         <label>
-          Kelvin-ish value
-          <input type="number" value={temp} onChange={(event) => setTemp(Number(event.target.value))} />
+          Temperature value
+          <input
+            type="text"
+            inputMode="numeric"
+            value={temp}
+            onChange={(event) => setTemp(event.target.value)}
+            aria-describedby="temp-hint"
+          />
         </label>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void run("Temperature", () => client.setColorTemp(target, temp))}
-        >
+        <p id="temp-hint" className="hint">
+          Whole number only. Apollo does not yet define an accepted temperature range (open
+          decision Q1), so no range is enforced here.
+        </p>
+        <button type="button" disabled={busy} onClick={() => void applyTemp()}>
           Apply temperature
         </button>
       </section>

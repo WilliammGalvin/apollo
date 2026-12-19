@@ -32,14 +32,12 @@ Every component in the repo, in the order the story introduces it. Each gets one
 9. **`sun-lsp`** (`apps/lsp`) — the Sun language server over stdio JSON-RPC: diagnostics from the same `Sun_check` the interpreter uses, plus hover, completion, definition, and document symbols. See [Editors](./editors.md).
 10. **VS Code and Neovim support** (`editors/{vscode,nvim}`) — highlighting and LSP client support mirroring the Sun spec. Setup summaries and repository links are on [Editors](./editors.md).
 
-## Please note: current limitations
+## Current limitations
 
 Two honest caveats, sourced rather than invented:
 
 - Kasa support is legacy port 9999 behaviour only ([README](https://github.com/WilliammGalvin/apollo/blob/main/README.md)).
 - The current release is `1.0.0-beta.1` (all packages versioned to match) and the release checklist lives in [`CHANGELOG.md`](https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md).
-
-We'd rather tell you that here than have you discover it with a screwdriver in hand.
 
 ## Go deeper
 

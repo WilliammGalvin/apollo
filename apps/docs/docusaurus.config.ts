@@ -3,13 +3,19 @@ import type * as Preset from '@docusaurus/preset-classic';
 
 const config: Config = {
   title: 'Apollo',
-  tagline: 'Apollo documentation',
+  tagline:
+    'Control smart lights with Sun scripts, an HTTP API, and a dashboard',
   favicon: 'img/favicon.svg',
 
-  // Served from the domain root (local `serve` and any root deployment).
-  // If this is ever deployed as a GitHub Pages *project* site instead,
-  // baseUrl must become '/apollo/' — see plan D2 (deployment is gated).
-  url: 'https://williammgalvin.github.io',
+  // Hosted on Vercel (see /vercel.json at the repo root), served from the
+  // domain root. `url` is only used for canonical/OpenGraph/sitemap URLs;
+  // derive it from the build environment rather than hard-coding a domain.
+  // The local fallback keeps `npm run build`/`serve` working off Vercel.
+  url: process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+    : process.env.VERCEL_URL
+      ? `https://${process.env.VERCEL_URL}`
+      : 'https://williammgalvin.github.io',
   baseUrl: '/',
 
   organizationName: 'WilliammGalvin',
@@ -35,6 +41,16 @@ const config: Config = {
           customCss: ['./src/css/custom.css'],
         },
       } satisfies Preset.Options,
+    ],
+  ],
+
+  themes: [
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        indexBlog: false,
+      },
     ],
   ],
 
@@ -84,6 +100,35 @@ const config: Config = {
             {
               label: 'Introduction',
               to: '/docs/intro',
+            },
+            {
+              label: 'Quickstart',
+              to: '/docs/quickstart',
+            },
+            {
+              label: 'Sun in practice',
+              to: '/docs/sun-examples',
+            },
+            {
+              label: 'APIs',
+              to: '/docs/apis',
+            },
+            {
+              label: 'Sun language spec',
+              to: '/spec/sun-language',
+            },
+          ],
+        },
+        {
+          title: 'Project',
+          items: [
+            {
+              label: 'GitHub repository',
+              href: 'https://github.com/williammgalvin/apollo',
+            },
+            {
+              label: 'Changelog',
+              href: 'https://github.com/williammgalvin/apollo/blob/main/CHANGELOG.md',
             },
           ],
         },
