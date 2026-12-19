@@ -22,15 +22,15 @@ These behaviors are pinned in the current implementation — the spec's own word
 - **Q6, `main:` alias** — pinned in implementation, pending owner confirmation: no `main:` alias; a clean break with the `@`/`start:` migration. The old `#`/`main:` syntax is no longer accepted.
 - **Q8, group partial failure** — pinned in implementation, pending owner confirmation: a group command aborts on the first failing member, naming the device.
 - **Q11, CLI naming / `--check`** — pinned in implementation, pending owner confirmation: the CLI is `sun <file.sun>` (usage errors exit 2; checker/parse errors exit 1 before any device is contacted), and there is no `--check` mode in v1.
+- **Q3, identifier case** — pinned in implementation, pending owner confirmation: keywords are matched case-insensitively; identifier case is preserved and significant (`A` and `a` are different names).
+- **Q4, tabs** — pinned in implementation, pending owner confirmation: only spaces indent; tabs are skipped characters with no indentation effect.
+- **Q5, string escapes** — pinned in implementation, pending owner confirmation: strings have no escapes; the next `"` ends a string (strings may span lines).
+- **Q9, unknown-driver validation** — pinned in implementation, pending owner confirmation: driver names are validated statically against the known set {`kasa`, `debug`}.
 
 ## What's still open
 
 - **Q1, colour-temperature range** — no agreed numeric range yet. The temperature range is still an open question — we'd rather tell you than invent one. The HTTP endpoint and the TypeScript client check integerness only, and the [APIs](./apis.md) page shows it that way.
-- **Q3, identifier case** — identifier/keyword case handling is an open decision.
-- **Q4, tabs** — tab handling in indentation is an open decision.
-- **Q5, string escapes** — string escape handling is an open decision.
 - **Q7, duration limits** — duration limits and overflow behaviour are an open decision.
-- **Q9, unknown-driver validation** — static known list vs. runtime-only checking is an open decision.
 - **Q10, config evolution** — how configuration evolves beyond literal device declarations is an open decision.
 - **Q15, HTTP validation status codes** — `400` on missing/non-integer/out-of-range numeric params, `502` on native device-command failure (with `404` on an unknown device), implemented since Task 7; `AGENTS.md` still lists Q15 among the ask-before-changing items, so treat the codes as the current contract, not a settled-for-all-time one.
 
