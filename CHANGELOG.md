@@ -15,6 +15,15 @@ All notable changes to Apollo are recorded here. Format follows
 - Root `AGENTS.md` contributor/agent rules and `LICENSE.md` (MIT,
   © 2026 William Galvin).
 - This changelog.
+- Sun v1 grammar and scene-runner evaluator (plan Task 4): `@device`/
+  `@color`/`@group` declarations, `start:` entry (no `main:` alias),
+  named colours converted RGB→HSV at command time, flat groups,
+  finite/`inf` loops, millisecond durations (`ms`/`s`/`m`), CLI
+  `sun <file.sun>` (usage exit 2; checker/parse errors exit 1 before
+  any device is contacted), finite debug examples under
+  `interpreter/examples/`, and parser/colour tests. The old
+  `scripts/main.sun` sample is migrated to the new syntax (still an
+  infinite Kasa loop — manual use only, never in automated tests).
 
 ### Changed
 

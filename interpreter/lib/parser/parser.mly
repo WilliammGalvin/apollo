@@ -1,9 +1,14 @@
 %{
     open Ast
+
+    type declaration =
+      | DeviceDecl of device
+      | ColourDecl of colour
+      | GroupDecl of group
 %}
 
-%token HASH DEVICE LBRACKET RBRACKET COMMA COLON
-%token LOG WAIT ON OFF MAIN
+%token AT DEVICE COLOR GROUP LBRACKET RBRACKET COMMA COLON EQ
+%token START LOOP INF RGB LOG WAIT ON OFF
 %token BRIGHTNESS HSV TEMP
 %token <string> IDENT STRING
 %token <int> INT DURATION
@@ -15,25 +20,71 @@
 %%
 
 program:
-    | separators devices = list(device) main_kw = MAIN COLON NEWLINE INDENT body = block DEDENT EOF
-        { { devices; colours = []; groups = []; main = body;
-            range = range_of_positions $startpos(main_kw) $endpos(body) } }
+    | separators decls = list(declaration)
+        kw = START COLON NEWLINE INDENT body = block DEDENT EOF
+        { let devices, colours, groups =
+            List.fold_left
+              (fun (devices, colours, groups) -> function
+                | DeviceDecl d -> (d :: devices, colours, groups)
+                | ColourDecl c -> (devices, c :: colours, groups)
+                | GroupDecl g -> (devices, colours, g :: groups))
+              ([], [], []) decls
+          in
+          { devices = List.rev devices;
+            colours = List.rev colours;
+            groups = List.rev groups;
+            main = body;
+            range = range_of_positions $startpos(kw) $endpos(body) } }
 
 separators:
     | list(NEWLINE) { () }
 
+declaration:
+    | d = device { d }
+    | c = colour { c }
+    | g = group { g }
+
 device:
-    | hash = HASH DEVICE name = IDENT
+    | at = AT DEVICE name = IDENT
         lb = LBRACKET host = STRING COMMA port = INT COMMA conn = STRING rb = RBRACKET separators
-        { { name;
-            name_range = range_of_positions $startpos(name) $endpos(name);
-            host;
-            host_range = range_of_positions $startpos(host) $endpos(host);
-            port;
-            port_range = range_of_positions $startpos(port) $endpos(port);
-            connector = conn;
-            connector_range = range_of_positions $startpos(conn) $endpos(conn);
-            range = range_of_positions $startpos(hash) $endpos(rb) } }
+        { DeviceDecl
+            { name;
+              name_range = range_of_positions $startpos(name) $endpos(name);
+              host;
+              host_range = range_of_positions $startpos(host) $endpos(host);
+              port;
+              port_range = range_of_positions $startpos(port) $endpos(port);
+              connector = conn;
+              connector_range = range_of_positions $startpos(conn) $endpos(conn);
+              range = range_of_positions $startpos(at) $endpos(rb) } }
+
+colour:
+    | at = AT COLOR name = IDENT EQ RGB
+        r = INT g = INT b = INT separators
+        { ColourDecl
+            { name;
+              name_range = range_of_positions $startpos(name) $endpos(name);
+              r;
+              r_range = range_of_positions $startpos(r) $endpos(r);
+              g;
+              g_range = range_of_positions $startpos(g) $endpos(g);
+              b;
+              b_range = range_of_positions $startpos(b) $endpos(b);
+              range = range_of_positions $startpos(at) $endpos(b) } }
+
+group:
+    | at = AT GROUP name = IDENT EQ lb = LBRACKET
+        members = separated_nonempty_list(COMMA, group_member)
+        rb = RBRACKET separators
+        { GroupDecl
+            { name;
+              name_range = range_of_positions $startpos(name) $endpos(name);
+              members;
+              range = range_of_positions $startpos(at) $endpos(rb) } }
+
+group_member:
+    | name = IDENT
+        { (name, range_of_positions $startpos(name) $endpos(name)) }
 
 block:
     | stmts = separated_nonempty_list(sep, stmt) { stmts }
@@ -41,11 +92,20 @@ block:
 sep:
     | NEWLINE+ { () }
 
+loop_count:
+    | n = INT { Some (n, range_of_positions $startpos(n) $endpos(n)) }
+    | INF { None }
+
 stmt:
   | LOG s = STRING { Log (s, range_of_positions $startpos(s) $endpos(s)) }
   | WAIT d = DURATION { Wait (d, range_of_positions $startpos(d) $endpos(d)) }
+  | kw = LOOP count = loop_count COLON NEWLINE INDENT body = block DEDENT
+      { Loop (count, body, range_of_positions $startpos(kw) $endpos(count)) }
   | name = IDENT ON { DeviceOn { name; range = range_of_positions $startpos(name) $endpos(name) } }
   | name = IDENT OFF { DeviceOff { name; range = range_of_positions $startpos(name) $endpos(name) } }
   | name = IDENT BRIGHTNESS v = INT { DeviceBrightness ({ name; range = range_of_positions $startpos(name) $endpos(name) }, (v, range_of_positions $startpos(v) $endpos(v))) }
+  | name = IDENT HSV c = IDENT { DeviceHsv ({ name; range = range_of_positions $startpos(name) $endpos(name) }, HsvNamed { name = c; range = range_of_positions $startpos(c) $endpos(c) }) }
   | name = IDENT HSV h = INT s = INT v = INT { DeviceHsv ({ name; range = range_of_positions $startpos(name) $endpos(name) }, HsvNumeric { h = (h, range_of_positions $startpos(h) $endpos(h)); s = (s, range_of_positions $startpos(s) $endpos(s)); v = (v, range_of_positions $startpos(v) $endpos(v)) }) }
   | name = IDENT TEMP t = INT { DeviceTemp ({ name; range = range_of_positions $startpos(name) $endpos(name) }, (t, range_of_positions $startpos(t) $endpos(t))) }
+
+%%

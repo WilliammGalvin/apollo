@@ -1,4 +1,4 @@
 (executable
- (public_name interpreter)
+ (public_name sun)
  (name main)
- (libraries interpreter sun_eval sun_lexer))
+ (libraries sun_parser sun_lexer sun_check sun_eval menhirLib))

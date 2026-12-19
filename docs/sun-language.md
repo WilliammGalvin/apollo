@@ -7,9 +7,8 @@ block of light commands, waits, and loops.
 This document is the canonical spec for the target (overhaul) syntax. It is
 implemented by the later overhaul tasks (shared lexer/parser/checker,
 evaluator, `sun-lsp`, and editor highlighting all mirror this file). The
-current committed grammar and sample script still use the old `#` directives
-and `main:` entry point; migration to the syntax below is a planned,
-coordinated breaking change (see `CHANGELOG.md` and
+interpreter grammar migrated to the syntax below in overhaul Task 4
+(breaking change; see `CHANGELOG.md` and
 `docs/superpowers/plans/2026-12-18-apollo-overhaul.md`, Tasks 3–4). Open
 questions that are not yet decided by the project owner are listed at the
 end and must not be silently invented by implementers.
@@ -48,8 +47,9 @@ start:
 | Punctuation | `[` `]` `,` `=` `:` | Brackets/commas in device and group declarations; `=` in `@color`/`@group`; `:` after `start:` and `loop …:`. |
 | Indentation | Leading spaces group block statements | Loop bodies are indented blocks. Tab handling is an open decision (Q4). |
 
-Old-syntax tokens (`#device`, `#color`, `main:`) are current syntax only and
-are replaced by the `@` directives and `start:` in the overhaul migration.
+Old-syntax tokens (`#device`, `#color`, `main:`) are no longer accepted:
+the overhaul migration (Task 4) replaced them with the `@` directives and
+`start:` (no `main:` alias unless Q6 selects one).
 
 ## Grammar (informal)
 
@@ -141,3 +141,12 @@ Recorded in the overhaul plan; do not change these without asking the owner:
   Q3 identifier/keyword case; Q4 tabs in indentation; Q5 string escapes;
   Q6 `main:` compatibility alias; Q7 duration limits/overflow;
   Q8 group partial failure; Q9 unknown-driver validation.
+
+Task 4 implementation pins (plan conditions, pending owner confirmation
+where the question is still open): Q2 rounding is round-to-nearest
+(round half up) for saturation/value, hue in [0, 360) with 360 mapping
+to 0 — pinned by `interpreter/test/test_sun_color.ml`. Q6: no `main:`
+alias (clean break with the `@` migration; the plan retains an alias
+only if Q6 selects one). Q11: the CLI is `sun <file.sun>` and there is
+no `--check` mode in v1 (post-v1 per the plan). Q8: a group command
+aborts on the first failing member, naming the device.

@@ -1,4 +1,5 @@
 open Sun_parser
+open Ast
 
 type range = Ast.range
 

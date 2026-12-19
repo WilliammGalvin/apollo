@@ -1,0 +1,15 @@
+% Group commands expand to member devices at command time (finite,
+% debug driver). Group members run in declaration order.
+@device A [ "127.0.0.1", 9999, "debug" ]
+@device B [ "127.0.0.1", 9999, "debug" ]
+@color warm = rgb 255 180 80
+@group all = [A, B]
+start:
+  log "groups example"
+  all on
+  all hsv warm
+  all brightness 60
+  wait 0s
+  A off
+  all temp 2700
+  all off

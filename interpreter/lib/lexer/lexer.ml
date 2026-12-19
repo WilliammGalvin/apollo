@@ -9,7 +9,12 @@ let alnum = [%sedlex.regexp? digit | alpha | '.']
 let keyword_or_ident word =
   match String.lowercase_ascii word with
   | "device" -> Parser.DEVICE
-  | "main" -> Parser.MAIN
+  | "color" -> Parser.COLOR
+  | "group" -> Parser.GROUP
+  | "start" -> Parser.START
+  | "loop" -> Parser.LOOP
+  | "inf" -> Parser.INF
+  | "rgb" -> Parser.RGB
   | "log" -> Parser.LOG
   | "wait" -> Parser.WAIT
   | "on" -> Parser.ON
@@ -25,7 +30,6 @@ let read_string buf =
     match%sedlex buf with
     | '"' -> Buffer.contents b
     | any ->
-        ignore any;
         Buffer.add_string b (Sedlexing.Utf8.lexeme buf);
         loop ()
     | _ -> failwith "Unterminated string"
@@ -33,7 +37,7 @@ let read_string buf =
   loop ()
 
 let rec skip_comment buf =
-  match%sedlex buf with '\n' -> () | any -> ignore any; skip_comment buf | _ -> ()
+  match%sedlex buf with '\n' -> () | any -> skip_comment buf | _ -> ()
 
 let measure_indent buf =
   let count = ref 0 in
@@ -52,14 +56,15 @@ let line_col_of_offset src off = Ast.line_col_of_offset src off
 
 let tokenize ?(fname = "") src =
   let buf = Sedlexing.Utf8.from_string src in
+  Sedlexing.set_filename buf fname;
   let tokens = Queue.create () in
   let indent_stack = ref [ 0 ] in
   (* Real positions: the (start, end) [Lexing.position] pair of the lexeme
-     most recently matched. Synthetic tokens (NEWLINE/INDENT/DEDENT/EOF)
-     reuse the current lexeme's positions. *)
-  let here () =
-    let s, e = Sedlexing.lexing_positions buf in
-    ({ s with pos_fname = fname }, { e with pos_fname = fname })
+     most recently matched (with [pos_fname] set via [set_filename]).
+     Synthetic tokens (NEWLINE/INDENT/DEDENT/EOF) reuse the current
+     lexeme's positions. *)
+  let here () : Lexing.position * Lexing.position =
+    Sedlexing.lexing_positions buf
   in
   let emit tok =
     let s, e = here () in
@@ -69,8 +74,7 @@ let tokenize ?(fname = "") src =
     (* [s] was captured before a multi-step lexeme (a string); the end is
        the current position. *)
     let _, e = here () in
-    Queue.add (tok, { s with pos_fname = fname }, { e with pos_fname = fname })
-      tokens
+    Queue.add (tok, s, e) tokens
   in
   let rec line_start () =
     match%sedlex buf with
@@ -99,15 +103,21 @@ let tokenize ?(fname = "") src =
              | _ -> ()
            in
            if indent < current then (
-             emit Parser.NEWLINE;
-             dedent ())
+             (* DEDENTs before the NEWLINE: a loop production consumes its
+                DEDENT, then the enclosing block's separator consumes this
+                NEWLINE before the next statement. *)
+             dedent ();
+             emit Parser.NEWLINE)
            else emit Parser.NEWLINE);
         token buf
   and token buf =
     match%sedlex buf with
     | Plus ' ' -> token buf
-    | '#' ->
-        emit Parser.HASH;
+    | '@' ->
+        emit Parser.AT;
+        token buf
+    | '=' ->
+        emit Parser.EQ;
         token buf
     | '[' ->
         emit Parser.LBRACKET;
@@ -129,12 +139,28 @@ let tokenize ?(fname = "") src =
         let s = read_string buf in
         emit_with start (Parser.STRING s);
         token buf
+    | Plus digit, 'm', 's' ->
+        let lexeme = Sedlexing.Utf8.lexeme buf in
+        let n =
+          int_of_string
+            (String.sub lexeme 0 (String.length lexeme - 2))
+        in
+        (* Durations are normalized to milliseconds. *)
+        emit (Parser.DURATION n);
+        token buf
     | Plus digit, 's' ->
         let lexeme = Sedlexing.Utf8.lexeme buf in
         let n =
           int_of_string (String.sub lexeme 0 (String.length lexeme - 1))
         in
-        emit (Parser.DURATION n);
+        emit (Parser.DURATION (n * 1000));
+        token buf
+    | Plus digit, 'm' ->
+        let lexeme = Sedlexing.Utf8.lexeme buf in
+        let n =
+          int_of_string (String.sub lexeme 0 (String.length lexeme - 1))
+        in
+        emit (Parser.DURATION (n * 60000));
         token buf
     | Plus digit ->
         let n = int_of_string (Sedlexing.Utf8.lexeme buf) in
@@ -148,6 +174,11 @@ let tokenize ?(fname = "") src =
     | eof ->
         List.iter (fun i -> if i > 0 then emit Parser.DEDENT) !indent_stack;
         emit Parser.EOF
+    | any ->
+        (* Skip one unmatched character (e.g. old-syntax '#', tabs). The
+           [_] wildcard matches the empty string and would loop forever
+           here, so consumption must go through [any]. *)
+        token buf
     | _ -> token buf
   in
   line_start ();

@@ -5,3 +5,12 @@
 (test
  (name test_sun_check)
  (libraries sun_parser sun_check))
+
+(test
+ (name test_sun_parser)
+ (libraries sun_parser sun_lexer sun_check menhirLib))
+
+(test
+ (name test_sun_color)
+ (libraries sun_color))
+

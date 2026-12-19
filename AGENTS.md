@@ -72,10 +72,5 @@ status codes (`400`/`502` proposed).
 
 ## Metadata debt
 
-- `interpreter/interpreter.opam` is generated from `interpreter/dune-project`
-  by dune. It was hand-edited to match the fixed `dune-project` (real source
-  URL, MIT license, real authors) because no OCaml/dune toolchain was
-  available when Task 1 landed; regenerate it with `dune build` once the
-  toolchain is present and drop this note.
 - License holder: MIT `LICENSE.md` names William Galvin (2026), per repo
   hints (`lib/core/src/apollo.c`: "Developed by William Galvin"; git remote).
