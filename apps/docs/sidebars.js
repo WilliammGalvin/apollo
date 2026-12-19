@@ -6,7 +6,37 @@ const sidebars = {
     {
       type: 'doc',
       id: 'intro',
-      label: 'Introduction',
+      label: 'Welcome',
+    },
+    {
+      type: 'doc',
+      id: 'quickstart',
+      label: 'Quickstart',
+    },
+    {
+      type: 'doc',
+      id: 'sun-examples',
+      label: 'Sun in practice',
+    },
+    {
+      type: 'doc',
+      id: 'architecture',
+      label: 'Architecture',
+    },
+    {
+      type: 'doc',
+      id: 'apis',
+      label: 'APIs',
+    },
+    {
+      type: 'doc',
+      id: 'editors',
+      label: 'Editors and LSP',
+    },
+    {
+      type: 'doc',
+      id: 'decisions',
+      label: 'Decisions',
     },
   ],
 };
