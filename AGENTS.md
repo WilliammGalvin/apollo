@@ -106,14 +106,18 @@ repo root installs the `@apollo/typescript`, `@apollo/dashboard`, and
 - `make build` must stay green at every stage boundary once the OCaml
   toolchain is present; do not mark a stage done on C/Go-only evidence.
 
-## Ask before changing (open decisions)
+## Decisions Q1–Q15 (settled 2026-12-19)
 
-Do not silently decide any of Q1–Q15 from the overhaul plan. In particular:
-Q1 colour-temperature range, Q2 RGB→HSV rounding, Q3 identifier case, Q4 tabs,
-Q5 string escapes, Q6 `main:` alias, Q7 duration limits, Q8 group partial
-failure, Q9 unknown-driver validation, Q10 config evolution, Q11 CLI naming /
-`--check`, Q15 HTTP validation
-status codes (`400`/`502` implemented in Task 7).
+All Q1–Q15 are decided by the owner (2026-12-19); the record lives in the
+Sun spec's Decisions section (`docs/sun-language.md`). In brief: Q1
+temperature 1800–10000; Q2 round-half-up RGB→HSV; Q3 case-insensitive
+keywords, case-preserved identifiers; Q4 Python-style tabs (tabsize 8);
+Q5 string escapes `\"` `\\` `\n` `\t` `\r`, single-line strings; Q6 no
+`main:` alias; Q7 reject duration/integer overflow, no fixed cap; Q8
+group aborts on first failing member; Q9 static known-driver set; Q10
+literal declarations only in v1; Q11 `sun <file.sun>`, no `--check` in
+v1; Q15 HTTP `400`/`404`/`502`. Changing any of these is a spec
+amendment — ask first.
 
 ## Metadata debt
 

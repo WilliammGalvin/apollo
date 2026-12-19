@@ -41,11 +41,11 @@ start:
 | Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb` | Command words and loop/colour keywords. |
 | Durations | `<integer><unit>` where unit is `ms`, `s`, or `m` (e.g. `500ms`, `5s`, `1m`) | A unit is required; a bare integer after `wait` is invalid. Durations are normalized to milliseconds internally. |
 | Integers | Non-negative decimal literals in declarations and commands; loop counts are non-negative | Range-checked by the semantic checker (below). |
-| Strings | Double-quoted, e.g. `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. No escapes (implementation pin for the still-open Q5). |
-| Identifiers | Device, colour, and group names, e.g. `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and significant (implementation pin for the still-open Q3). |
+| Strings | Double-quoted, e.g. `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. Backslash escapes (Q5, decided). |
+| Identifiers | Device, colour, and group names, e.g. `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and significant (Q3, decided). |
 | Comments | `%` to end of line | Line comments only. |
 | Punctuation | `[` `]` `,` `=` `:` | Brackets/commas in device and group declarations; `=` in `@color`/`@group`; `:` after `start:` and `loop …:`. |
-| Indentation | Leading spaces group block statements | Loop bodies are indented blocks. Only spaces indent; tabs are skipped characters (implementation pin for the still-open Q4). |
+| Indentation | Leading spaces group block statements | Loop bodies are indented blocks. Tabs indent Python-style, expanded to the next multiple-of-8 column (Q4, decided). |
 
 Old-syntax tokens (`#device`, `#color`, `main:`) are no longer accepted:
 the overhaul migration (Task 4) replaced them with the `@` directives and
@@ -55,9 +55,9 @@ the overhaul migration (Task 4) replaced them with the `@` directives and
 
 This section is normative. It formalizes the grammar the implementation
 already follows (`apps/interpreter/lib/lexer/lexer.ml` and
-`apps/interpreter/lib/parser/parser.mly`); where the implementation pins
-behaviour on a question that is still marked open below, the pin is stated
-explicitly and the question stays open. The grammar has two levels:
+`apps/interpreter/lib/parser/parser.mly`); open decisions Q1\u2013Q15 were
+settled by the owner on 2026-12-19 and are recorded under Decisions
+below. The grammar has two levels:
 lexical rules (characters to tokens, including indentation) and syntactic
 rules (tokens to programs, in EBNF). Range limits and name rules are
 static constraints, checked after parsing (Validation ranges).
@@ -94,25 +94,27 @@ the implementation): `120min` is a single `IDENT`, not a duration;
 identifiers may start with a digit, `_`, or `.` (e.g. `my.light`); keyword
 recognition is case-insensitive (`START`, `Brightness` are keywords) while
 identifier case is preserved and significant (`A` and `a` are different
-names). Keyword case handling is the implementation pin for Q3, pending
-owner confirmation.
+names). Keyword case handling is Q3 (decided: case-insensitive
+keywords, case-preserved identifiers).
 
-`STRING` has no escape processing (pin for Q5, pending confirmation): a
-backslash is an ordinary character, the next `"` ends the string, and a
-string may span lines.
+`STRING` supports the backslash escapes `\"`, `\\`, `\n`, `\t`, and
+`\r` (Q5, decided); any other escaped character is a lexer error. Strings
+are single-line: a literal newline before the closing quote is an
+unterminated-string error.
 
 Indentation is significant and Python-style. The block structure is
-recovered from leading spaces alone: increasing the indentation of a
+recovered from leading whitespace: increasing the indentation of a
 non-blank line emits a newline plus an indent marker, decreasing it emits
 dedent markers, and equal indentation emits a newline. `start:` and
-`loop ...:` headers must be followed by a more-indented block. Tabs do
-not count as indentation (pin for Q4, pending confirmation); a
-tab-indented line therefore has indentation 0 and is a parse error inside
-a block.
+`loop ...:` headers must be followed by a more-indented block. Tabs
+count as indentation (Q4, decided): a tab advances the indentation
+count to the next multiple of 8 (Python's tabsize), wherever it appears
+in leading whitespace.
 
-Any other character — including `#`, `-`, and tab — is silently skipped
-by the lexer (implementation pin, pending owner confirmation). In
-particular there is no negative literal: `-50` lexes as `50`.
+Any other character is a lexer error (decided). In particular there is
+no negative literal: `-` is unexpected, and old-syntax `#` directives are
+rejected by the lexer. Tabs and carriage returns between tokens are
+whitespace and are skipped.
 
 ### Syntactic grammar
 
@@ -156,9 +158,9 @@ Static constraints (enforced by the shared checker, not the grammar):
 - Group members are devices declared in the program — groups are flat;
   a group name is not a valid member.
 - Driver names in `@device` must be in the known set {`"kasa"`,
-  `"debug"`} (implementation pin for Q9, pending confirmation).
+  `"debug"`} (Q9, decided: static validation).
 - Numeric ranges as listed in Validation ranges below. Colour
-  temperature has no range (Q1).
+  temperature is 1800–10000 (Q1).
 
 Facts:
 
@@ -185,13 +187,13 @@ A program that fails checking must never reach a device.
 | Saturation / value (HSV) | 0–100 |
 | Device port | 1–65535 |
 | Loop count | ≥ 0 (or `inf`) |
-| Colour temperature | **Open (Q1)** — no agreed numeric range yet; do not invent one |
+| Colour temperature | 1800–10000 (Q1) |
 
 Checker rules beyond ranges: no duplicate device/group names (one target
 namespace), no duplicate colour names (a separate namespace), every
 referenced device/group/colour must be declared, groups must reference
 declared devices. Driver-name validation uses a static known list
-{`"kasa"`, `"debug"`} (implementation pin for the still-open Q9).
+{`"kasa"`, `"debug"`} (Q9, decided).
 
 ## Execution semantics
 
@@ -207,8 +209,8 @@ declared devices. Driver-name validation uses a static known list
   reports them and exits non-zero; the language server publishes the same
   diagnostics (range, message, severity Error, `source="sun"`).
 - Native/device failures during execution are errors, not silent successes.
-  Group partial-failure behaviour (recommended: abort on first failure,
-  naming the device) is open decision Q8.
+  A group command aborts on the first failing member, naming the
+  device (Q8, decided).
 
 ## Non-goals (explicit)
 
@@ -223,28 +225,33 @@ Sun v1 is a scene runner, not a general-purpose language. The following are
 - Named scenes, fades, composite durations (`1m30s`), and `sun --check`
   (post-v1 candidates, listed in the overhaul plan)
 
-## Open decisions
+## Decisions (Q1–Q15)
 
-Recorded in the overhaul plan; do not change these without asking the owner:
+All overhaul-plan questions Q1–Q15 are decided (owner decisions,
+2026-12-19). Changing any of them is a spec amendment:
 
-- Q1 colour-temperature range; Q2 RGB→HSV rounding/hue-360 mapping;
-  Q3 identifier/keyword case; Q4 tabs in indentation; Q5 string escapes;
-  Q6 `main:` compatibility alias; Q7 duration limits/overflow;
-  Q8 group partial failure; Q9 unknown-driver validation.
-
-Task 4 implementation pins (plan conditions, pending owner confirmation
-where the question is still open): Q2 rounding is round-to-nearest
-(round half up) for saturation/value, hue in [0, 360) with 360 mapping
-to 0 — pinned by `apps/interpreter/test/test_sun_color.ml`. Q6: no `main:`
-alias (clean break with the `@` migration; the plan retains an alias
-only if Q6 selects one). Q11: the CLI is `sun <file.sun>` and there is
-no `--check` mode in v1 (post-v1 per the plan). Q8: a group command
-aborts on the first failing member, naming the device. Q3: keywords are
-matched case-insensitively and identifier case is preserved and
-significant. Q4: only spaces indent; tabs are skipped characters with no
-indentation effect. Q5: strings have no escapes; the next `"` ends a
-string. Q9: driver names are validated statically against the known set
-{`"kasa"`, `"debug"`} (`apps/interpreter/lib/check/sun_check.ml`).
-Unlisted characters (including `-`, so there is no negative literal) are
-skipped by the lexer; this behaviour is recorded in the lexical grammar
-above as an implementation pin, pending owner confirmation.
+- **Q1** Colour temperature: 1800–10000.
+- **Q2** RGB→HSV: round half up for saturation/value; hue in [0, 360)
+  with 360 mapping to 0.
+- **Q3** Case: keywords case-insensitive; identifier case preserved and
+  significant.
+- **Q4** Tabs: Python-style — a tab in leading whitespace advances to the
+  next multiple-of-8 column.
+- **Q5** String escapes: `\"`, `\\`, `\n`, `\t`, `\r` only; strings are
+  single-line.
+- **Q6** No `main:` alias; `start:` only.
+- **Q7** Durations: no fixed cap; literals/automatic normalization that
+  would overflow the implementation integer are rejected.
+- **Q8** Group partial failure: abort on the first failing member,
+  naming the device.
+- **Q9** Unknown drivers: static validation against {`"kasa"`, `"debug"`}.
+- **Q10** Configuration: literal declarations in the script only (v1);
+  external configuration would be a post-v1 amendment.
+- **Q11** CLI: `sun <file.sun>`; no `--check` mode in v1.
+- **Q12** npm: root workspaces, `@apollo/<name>` packages.
+- **Q13** Dashboard API URL: `VITE_APOLLO_API_URL`, else
+  `http://localhost:8080/api`.
+- **Q14** License holder: William Galvin (2026), MIT.
+- **Q15** HTTP validation: `400` on missing/non-integer/out-of-range
+  numeric params, `404` on unknown device, `502` on native device-command
+  failure.

@@ -19,12 +19,6 @@ function assertIntegerInRange(name: string, value: number, min: number, max: num
   }
 }
 
-function assertInteger(name: string, value: number): void {
-  if (!Number.isInteger(value)) {
-    throw new ApolloError(`${name} must be an integer`);
-  }
-}
-
 export function createApolloClient(opts: ApolloClientOptions = {}): ApolloClient {
   const baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
   const fetchImpl = opts.fetch ?? globalThis.fetch;
@@ -64,8 +58,8 @@ export function createApolloClient(opts: ApolloClientOptions = {}): ApolloClient
 
   // Validation runs before any fetch and throws synchronously, so an
   // out-of-range call never reaches the server (mirroring the server's
-  // 400 contract for brightness/HSV). Colour temperature is checked for
-  // integerness only: its numeric range is still open decision Q1.
+  // 400 contract for brightness/HSV). Colour temperature range
+  // 1800-10000 is owner decision Q1.
   return {
     on(device?: string): Promise<void> {
       return request("/on", withDevice(device, {}));
@@ -91,7 +85,7 @@ export function createApolloClient(opts: ApolloClientOptions = {}): ApolloClient
       );
     },
     setColorTemp(device: string | undefined, t: number): Promise<void> {
-      assertInteger("temp", t);
+      assertIntegerInRange("temp", t, 1800, 10000);
       return request("/temp", withDevice(device, { t: String(t) }));
     },
   };

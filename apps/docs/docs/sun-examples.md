@@ -63,7 +63,7 @@ One line, every member. That's the whole trick — and, honestly, most of why gr
 
 ## What the checker protects you from
 
-Before any device is contacted, the shared semantic checker rejects duplicate names, references to undeclared devices/groups/colours, groups referencing undeclared devices, and out-of-range literals — brightness 0–100, RGB components 0–255, hue 0–360, saturation/value 0–100, device port 1–65535, loop count ≥ 0 or `inf`. Colour temperature has **no agreed numeric range yet** — that's open decision Q1, and this page won't invent one for you. The ranges and checker rules are normative in the [spec's validation section](/spec/sun-language).
+Before any device is contacted, the shared semantic checker rejects duplicate names, references to undeclared devices/groups/colours, groups referencing undeclared devices, and out-of-range literals — brightness 0–100, RGB components 0–255, hue 0–360, saturation/value 0–100, device port 1–65535, loop count ≥ 0 or `inf`, colour temperature 1800–10000. The ranges and checker rules are normative in the [spec's validation section](/spec/sun-language).
 
 ## Go deeper
 

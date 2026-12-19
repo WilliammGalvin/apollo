@@ -162,7 +162,7 @@ on an unknown device, `502` when the native device command fails):
 - `GET /api/off?name=<device>` → `200 {"status":"off"}`
 - `GET /api/brightness?name=<device>&v=<0-100>` → `200 {"status":"brightness <v>"}`
 - `GET /api/hsv?name=<device>&h=<0-360>&s=<0-100>&v=<0-100>` → `200 {"status":"hsv <h> <s> <v>"}`
-- `GET /api/temp?name=<device>&t=<kelvin-ish value>` → `200 {"status":"temp <t>"}` (`t` must be an integer; its numeric range is still open decision Q1)
+- `GET /api/temp?name=<device>&t=<1800-10000>` → `200 {"status":"temp <t>"}` (`t` must be an integer from 1800 to 10000)
 
 Error bodies are `{"error":"…"}` (`unknown device` for `404`,
 `device command failed` for `502`).

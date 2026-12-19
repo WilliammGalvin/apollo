@@ -74,9 +74,8 @@ func parseHSV(r *http.Request) (int, int, int, *httpError) {
 	return h, s, v, nil
 }
 
-// parseTemp parses ?t=. No numeric range is enforced: the acceptable
-// colour-temperature range is still open decision Q1 in the overhaul
-// plan, so only presence and integerness are validated here.
+// parseTemp parses ?t= (1800-10000). Q1 (owner decision): the accepted
+// colour-temperature range is 1800-10000.
 func parseTemp(r *http.Request) (int, *httpError) {
-	return parseIntParam(r, "t", 0, 0, false)
+	return parseIntParam(r, "t", 1800, 10000, true)
 }

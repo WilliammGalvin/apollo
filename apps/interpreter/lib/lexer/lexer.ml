@@ -29,6 +29,18 @@ let read_string buf =
   let rec loop () =
     match%sedlex buf with
     | '"' -> Buffer.contents b
+    (* Q5 (owner decision): backslash escapes for quote, backslash, n, t
+       and r; any other escaped character is an error. Single-line. *)
+    | '\\', '"' -> Buffer.add_char b '"'; loop ()
+    | '\\', '\\' -> Buffer.add_char b '\\'; loop ()
+    | '\\', 'n' -> Buffer.add_char b '\n'; loop ()
+    | '\\', 't' -> Buffer.add_char b '\t'; loop ()
+    | '\\', 'r' -> Buffer.add_char b '\r'; loop ()
+    | '\\', any ->
+        failwith
+          (Printf.sprintf "Invalid escape in string: \\%s"
+             (Sedlexing.Utf8.lexeme buf))
+    | '\n' -> failwith "Unterminated string"
     | any ->
         Buffer.add_string b (Sedlexing.Utf8.lexeme buf);
         loop ()
@@ -45,6 +57,11 @@ let measure_indent buf =
     match%sedlex buf with
     | ' ' ->
         incr count;
+        loop ()
+    (* Q4 (owner decision): Python-style tabs — a tab advances to the next
+       multiple-of-8 column for indentation measurement. *)
+    | '\t' ->
+        count := (( !count / 8) + 1) * 8;
         loop ()
     | _ -> !count
   in
@@ -113,6 +130,8 @@ let tokenize ?(fname = "") src =
   and token buf =
     match%sedlex buf with
     | Plus ' ' -> token buf
+    | '\t' -> token buf (* whitespace between tokens *)
+    | '\r' -> token buf (* tolerate CRLF line endings *)
     | '@' ->
         emit Parser.AT;
         token buf
@@ -142,8 +161,9 @@ let tokenize ?(fname = "") src =
     | Plus digit, 'm', 's' ->
         let lexeme = Sedlexing.Utf8.lexeme buf in
         let n =
-          int_of_string
-            (String.sub lexeme 0 (String.length lexeme - 2))
+          try
+            int_of_string (String.sub lexeme 0 (String.length lexeme - 2))
+          with Failure _ -> failwith "Duration out of range"
         in
         (* Durations are normalized to milliseconds. *)
         emit (Parser.DURATION n);
@@ -151,19 +171,27 @@ let tokenize ?(fname = "") src =
     | Plus digit, 's' ->
         let lexeme = Sedlexing.Utf8.lexeme buf in
         let n =
-          int_of_string (String.sub lexeme 0 (String.length lexeme - 1))
+          try int_of_string (String.sub lexeme 0 (String.length lexeme - 1))
+          with Failure _ -> failwith "Duration out of range"
         in
+        (* Q7 (owner decision): reject overflow only — no fixed cap. *)
+        if n > max_int / 1000 then failwith "Duration out of range";
         emit (Parser.DURATION (n * 1000));
         token buf
     | Plus digit, 'm' ->
         let lexeme = Sedlexing.Utf8.lexeme buf in
         let n =
-          int_of_string (String.sub lexeme 0 (String.length lexeme - 1))
+          try int_of_string (String.sub lexeme 0 (String.length lexeme - 1))
+          with Failure _ -> failwith "Duration out of range"
         in
+        if n > max_int / 60000 then failwith "Duration out of range";
         emit (Parser.DURATION (n * 60000));
         token buf
     | Plus digit ->
-        let n = int_of_string (Sedlexing.Utf8.lexeme buf) in
+        let n =
+          try int_of_string (Sedlexing.Utf8.lexeme buf)
+          with Failure _ -> failwith "Integer literal out of range"
+        in
         emit (Parser.INT n);
         token buf
     | Plus alnum ->
@@ -175,10 +203,13 @@ let tokenize ?(fname = "") src =
         List.iter (fun i -> if i > 0 then emit Parser.DEDENT) !indent_stack;
         emit Parser.EOF
     | any ->
-        (* Skip one unmatched character (e.g. old-syntax '#', tabs). The
-           [_] wildcard matches the empty string and would loop forever
-           here, so consumption must go through [any]. *)
-        token buf
+        (* Owner decision: an unrecognized character is a lexer error
+           (no negative literals, no old-syntax '#' directives). The [_]
+           wildcard matches the empty string and would loop forever here,
+           so consumption must go through [any]. *)
+        failwith
+          (Printf.sprintf "Unexpected character %S"
+             (Sedlexing.Utf8.lexeme buf))
     | _ -> token buf
   in
   line_start ();

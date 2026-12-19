@@ -106,6 +106,24 @@ let () =
     (has_error
        (base_prog [ DeviceBrightness (tgt "A", (101, r 5 15)) ])
        "out of range 0-100");
+  (* Q1 owner decision: temperature must be 1800-10000 *)
+  check "temperature 1799 is an error"
+    (has_error
+       (base_prog [ DeviceTemp (tgt "A", (1799, r 5 12)) ])
+       "temperature 1799 out of range 1800-10000");
+  check "temperature 10001 is an error"
+    (has_error
+       (base_prog [ DeviceTemp (tgt "A", (10001, r 5 12)) ])
+       "temperature 10001 out of range 1800-10000");
+  check "temperatures 1800 and 10000 are accepted"
+    (not
+       (has_error
+          (base_prog [ DeviceTemp (tgt "A", (1800, r 5 12)) ])
+          "out of range")
+    && not
+         (has_error
+            (base_prog [ DeviceTemp (tgt "A", (10000, r 5 12)) ])
+            "out of range"));
   check "hue 361 is an error"
     (has_error
        (base_prog
