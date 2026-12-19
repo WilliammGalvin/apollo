@@ -17,7 +17,7 @@ Current tree:
 - `lib/core`: shared C library for light control and connector registration.
 - `lib/connectors/kasa`: TP-Link Kasa connector implementation (target: `lib/drivers/kasa`).
 - `lib/connectors/debug`: local debug connector that prints commands instead of sending them (target: `lib/drivers/debug`).
-- `server`: Go HTTP server that exposes a simple REST API for lights (target: `apps/server`).
+- `apps/server`: Go HTTP server that exposes a simple REST API for lights.
 - `interpreter`: OCaml interpreter for the `Sun` script language (target: `apps/interpreter`, with the reusable OCaml API extracted to `lib/ocaml`).
 - `web`: Next.js frontend for toggling a light through the API (target: React+Vite `apps/dashboard`, consuming a TypeScript API in `lib/typescript`).
 
@@ -101,18 +101,23 @@ By default, the page expects the API server at `http://localhost:8080`.
 
 ## API
 
-The Go server (target: `apps/server`) exposes these endpoints. The paths and
-query contract are preserved through the overhaul; tighter validation
-(`400` on missing/invalid numeric params, `502` on device-command failure) is
-planned — see `AGENTS.md` open decision Q15:
+The Go server in `apps/server` exposes these endpoints. The paths, query
+contract, success shapes, and default device are preserved; validation is
+enforced (`400` on missing/non-integer/out-of-range numeric params, `404`
+on an unknown device, `502` when the native device command fails):
 
-- `GET /api/on?name=<device>`
-- `GET /api/off?name=<device>`
-- `GET /api/brightness?name=<device>&v=<0-100>`
-- `GET /api/hsv?name=<device>&h=<hue>&s=<sat>&v=<val>`
-- `GET /api/temp?name=<device>&t=<kelvin-ish value>`
+- `GET /api/on?name=<device>` → `200 {"status":"on"}`
+- `GET /api/off?name=<device>` → `200 {"status":"off"}`
+- `GET /api/brightness?name=<device>&v=<0-100>` → `200 {"status":"brightness <v>"}`
+- `GET /api/hsv?name=<device>&h=<0-360>&s=<0-100>&v=<0-100>` → `200 {"status":"hsv <h> <s> <v>"}`
+- `GET /api/temp?name=<device>&t=<kelvin-ish value>` → `200 {"status":"temp <t>"}` (`t` must be an integer; its numeric range is still open decision Q1)
 
-If `name` is omitted, the server defaults to `lighta`.
+Error bodies are `{"error":"…"}` (`unknown device` for `404`,
+`device command failed` for `502`).
+
+If `name` is omitted, the server defaults to `lighta`. For hardware-free
+testing, `APOLLO_SERVER_DRIVER=debug make server` selects the debug driver
+instead of the default Kasa driver for `lighta`.
 
 ## Notes
 
