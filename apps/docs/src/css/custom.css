@@ -119,3 +119,25 @@
 .alert {
   border-radius: 8px;
 }
+
+/* The search placeholder is the only visible label in the box, so it must
+   stay readable (Infima's default is ~rgb(190,195,201)). */
+.navbar__search-input::placeholder {
+  color: #57534e;
+  opacity: 1;
+}
+
+[data-theme='dark'] .navbar__search-input::placeholder {
+  color: #a8a29e;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+  }
+}
