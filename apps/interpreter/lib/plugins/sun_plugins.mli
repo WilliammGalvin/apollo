@@ -28,3 +28,7 @@ val to_context : plugin list -> Sun_check.context
 val default_plugin_dirs : unit -> string list
 
 val manifest_to_json : plugin_manifest -> string
+
+val upward_find : string -> string option
+(** Search [Sys.getcwd ()] upward (max 8 levels) for a relative path;
+    development-tree fallback used by the CLI/eval loaders. *)

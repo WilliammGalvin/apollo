@@ -1,27 +1,51 @@
 (** Reusable OCaml API over the C Apollo library ([libapollo.so]).
 
     This library owns the [dlopen] of [libapollo.so], the ctypes
-    structs for [apollo_light_t]/[apollo_connector_t], and the
-    translation of C [apollo_status_t] codes into [(unit, string)
-    result] errors. Apps consume this API and never touch ctypes or
-    FFI directly. *)
+    structs for the descriptor ABI v1 types, and translation of C
+    [apollo_status_t] codes into [(unit, string) result] errors.
+    Apps consume this API and never touch ctypes or FFI directly. *)
 
-(** An initialized light. *)
-type t
+type registry
 
-(** A connector (driver) created from the C registry, not yet bound
-    to a host/port. *)
-type connector
+val registry_new : unit -> registry
+val registry_free : registry -> unit
 
-(** Create the named connector (e.g. ["kasa"], ["debug"]).
-    [Error] when the C registry has no such connector (NULL). *)
-val create_connector : string -> (connector, string) result
+val load_plugin : registry -> string -> (unit, string) result
+val load_directory : registry -> string -> (unit, string) result
 
-(** Initialize a light at [host]/[port] over [connector]. *)
-val init : host:string -> port:int -> connector -> (t, string) result
+type driver_descriptor = {
+  d_name : string;
+  d_endpoint_kind : string;
+  d_default_port : int option;
+  d_threading : string;
+  d_capabilities : (string * (int * int) list * int) list;
+}
 
-val on : t -> (unit, string) result
-val off : t -> (unit, string) result
-val brightness : t -> int -> (unit, string) result
-val hsv : t -> int -> int -> int -> (unit, string) result
-val color_temp : t -> int -> (unit, string) result
+val driver_info : registry -> string -> driver_descriptor option
+
+type device
+
+val open_device :
+  registry ->
+  driver:string ->
+  address:string option ->
+  port:int option ->
+  settle_ms:int ->
+  (device, string) result
+
+val invoke :
+  device -> capability:string -> int list -> (unit, string) result
+
+val on : device -> (unit, string) result
+val off : device -> (unit, string) result
+val brightness : device -> int -> (unit, string) result
+val hsv : device -> int -> int -> int -> (unit, string) result
+val color_temp : device -> int -> (unit, string) result
+
+type discovered = {
+  dsc_name : string;
+  dsc_address : string;
+  dsc_port : int;
+}
+
+val discover : registry -> string -> (discovered list, string) result

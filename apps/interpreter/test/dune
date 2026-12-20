@@ -22,3 +22,7 @@
  (name test_sun_plugins)
  (libraries sun_plugins))
 
+(test
+ (name test_apollo_cli)
+ (libraries unix))
+

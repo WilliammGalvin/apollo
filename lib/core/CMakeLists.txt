@@ -1,5 +1,6 @@
 add_library(apollo_core SHARED src/registry.c src/loader.c src/device.c)
-set_target_properties(apollo_core PROPERTIES OUTPUT_NAME apollo)
+set_target_properties(apollo_core PROPERTIES OUTPUT_NAME apollo
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 target_include_directories(apollo_core PUBLIC include)
 target_link_libraries(apollo_core PRIVATE ${CMAKE_DL_LIBS})
 

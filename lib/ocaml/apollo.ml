@@ -3,92 +3,231 @@ open Foreign
 
 let lib = Dl.dlopen ~filename:"libapollo.so" ~flags:[ Dl.RTLD_NOW ]
 
+(* --- ctypes layouts mirroring apollo/driver.h (ABI v1) --- *)
+
+type value_struct
+
+let value_t : value_struct structure typ = structure "apollo_value"
+let _integer = field value_t "integer" int32
+let () = seal value_t
+
+type arg_range_struct
+
+let arg_range_t : arg_range_struct structure typ =
+  structure "apollo_capability_arg"
+let _arg_min = field arg_range_t "min" int
+let _arg_max = field arg_range_t "max" int
+let () = seal arg_range_t
+
+type capability_struct
+
+let capability_t : capability_struct structure typ =
+  structure "apollo_capability"
+let _cap_id = field capability_t "id" string
+let _cap_arg_count = field capability_t "arg_count" int
+let _cap_args = field capability_t "args" (array 3 arg_range_t)
+let _cap_settle = field capability_t "settle_ms" int
+let _cap_build =
+  field capability_t "build"
+    (funptr (ptr void @-> ptr value_t @-> int @-> ptr char @-> int @-> returning int))
+let () = seal capability_t
+
 type connector_struct
 
 let connector_t : connector_struct structure typ =
   structure "apollo_connector"
 
-type light_struct
+type descriptor_struct
 
-let light_t : light_struct structure typ = structure "apollo_light"
-let _host = field light_t "host" (array 64 char)
-let _port = field light_t "port" int
-let _conn = field light_t "connector" (ptr connector_t)
-let () = seal light_t
+let descriptor_t : descriptor_struct structure typ =
+  structure "apollo_plugin_descriptor"
+let _d_abi = field descriptor_t "abi_version" uint32_t
+let _d_struct_size = field descriptor_t "struct_size" uint32_t
+let _d_name = field descriptor_t "name" string
+let _d_endpoint = field descriptor_t "endpoint_kind" string
+let _d_default_port = field descriptor_t "default_port" int
+let _d_threading = field descriptor_t "threading" int
+let _d_capabilities = field descriptor_t "capabilities" (ptr capability_t)
+let _d_capability_count = field descriptor_t "capability_count" ulong
+let _d_create =
+  field descriptor_t "create"
+    (funptr (string @-> int @-> returning (ptr connector_t)))
+let _d_discover =
+  field descriptor_t "discover"
+    (funptr
+       ((funptr (ptr void @-> string @-> string @-> int @-> returning void))
+        @-> ptr void @-> returning int))
+let () = seal descriptor_t
 
-type connector = connector_struct structure ptr
-type t = light_struct structure ptr
+type registry_struct
+type device_struct
 
-let apollo_create_connector =
-  foreign ~from:lib "apollo_create_connector"
-    (string @-> returning (ptr connector_t))
+let registry_t : registry_struct structure typ = structure "apollo_registry"
+let device_t : device_struct structure typ = structure "apollo_device"
 
-let apollo_light_init =
-  foreign ~from:lib "apollo_light_init"
-    (ptr light_t @-> string @-> int @-> ptr connector_t @-> returning int)
+type registry = registry_struct structure ptr
+type device = device_struct structure ptr
 
-let apollo_light_on =
-  foreign ~from:lib "apollo_light_on" (ptr light_t @-> returning int)
+let apollo_registry_new_fn =
+  foreign ~from:lib "apollo_registry_new" (unit @-> returning (ptr registry_t))
 
-let apollo_light_off =
-  foreign ~from:lib "apollo_light_off" (ptr light_t @-> returning int)
+let apollo_registry_free_fn =
+  foreign ~from:lib "apollo_registry_free" (ptr registry_t @-> returning void)
 
-let apollo_light_hsv =
-  foreign ~from:lib "apollo_light_hsv"
-    (ptr light_t @-> int @-> int @-> int @-> returning int)
+let apollo_registry_load_plugin_fn =
+  foreign ~from:lib "apollo_registry_load_plugin"
+    (ptr registry_t @-> string @-> returning int)
 
-let apollo_light_brightness =
-  foreign ~from:lib "apollo_light_brightness"
-    (ptr light_t @-> int @-> returning int)
+let apollo_registry_load_directory_fn =
+  foreign ~from:lib "apollo_registry_load_directory"
+    (ptr registry_t @-> string @-> returning int)
 
-let apollo_light_color_temp =
-  foreign ~from:lib "apollo_light_color_temp"
-    (ptr light_t @-> int @-> returning int)
+let apollo_registry_find_driver_fn =
+  foreign ~from:lib "apollo_registry_find_driver"
+    (ptr registry_t @-> string @-> returning (ptr descriptor_t))
+
+let apollo_device_open_fn =
+  foreign ~from:lib "apollo_device_open"
+    (ptr registry_t @-> string @-> string @-> int @-> int @-> ptr int
+     @-> returning (ptr device_t))
+
+let apollo_device_invoke_fn =
+  foreign ~from:lib "apollo_device_invoke"
+    (ptr device_t @-> string @-> ptr value_t @-> int @-> returning int)
+
+let apollo_device_discover_fn =
+  foreign ~from:lib "apollo_device_discover"
+    (ptr registry_t @-> string
+     @-> funptr (ptr void @-> string @-> string @-> int @-> returning void)
+     @-> ptr void @-> returning int)
+
+let apollo_device_close_fn =
+  foreign ~from:lib "apollo_device_close" (ptr device_t @-> returning void)
 
 let status_name = function
   | 0 -> "APOLLO_OK"
   | -1 -> "APOLLO_ERR_CONNECT"
   | -2 -> "APOLLO_ERR_SEND"
   | -3 -> "APOLLO_ERR_TIMEOUT"
-  | _ -> "unknown status"
+  | -4 -> "APOLLO_ERR_UNSUPPORTED"
+  | -5 -> "APOLLO_ERR_INVALID_PLUGIN"
+  | -6 -> "APOLLO_ERR_ABI"
+  | -7 -> "APOLLO_ERR_INVALID_ARG"
+  | -8 -> "APOLLO_ERR_CANCELLED"
+  | n -> Printf.sprintf "unknown status %d" n
 
 let check_status symbol status =
   if status = 0 then Ok ()
   else
-    Error
-      (Printf.sprintf "%s failed: %s (%d)" symbol (status_name status)
-         status)
+    Error (Printf.sprintf "%s failed: %s (%d)" symbol (status_name status) status)
 
-let create_connector name =
-  let connector = apollo_create_connector name in
-  if is_null connector then
-    Error
-      (Printf.sprintf
-         "apollo_create_connector failed: unknown connector '%s' (NULL)"
-         name)
-  else Ok connector
+let registry_new () = apollo_registry_new_fn ()
+let registry_free r = apollo_registry_free_fn r
 
-let init ~host ~port connector =
-  let bulb = allocate_n light_t ~count:1 in
-  let result =
-    check_status "apollo_light_init"
-      (apollo_light_init bulb host port connector)
+let load_plugin r path =
+  check_status "apollo_registry_load_plugin"
+    (apollo_registry_load_plugin_fn r path)
+
+let load_directory r dir =
+  check_status "apollo_registry_load_directory"
+    (apollo_registry_load_directory_fn r dir)
+
+type driver_descriptor = {
+  d_name : string;
+  d_endpoint_kind : string;
+  d_default_port : int option;
+  d_threading : string;
+  d_capabilities : (string * (int * int) list * int) list;
+}
+
+let threading_name = function
+  | 0 -> "serial"
+  | 1 -> "per-device"
+  | 2 -> "parallel"
+  | n -> Printf.sprintf "unknown(%d)" n
+
+let driver_info r name =
+  let found = apollo_registry_find_driver_fn r name in
+  if is_null found then None
+  else
+    let d = !@found in
+    let caps_ptr = getf d _d_capabilities in
+    let count = Unsigned.ULong.to_int (getf d _d_capability_count) in
+    let caps =
+      let rec loop i acc =
+        if i >= count then List.rev acc
+        else
+          let cap = !@(caps_ptr +@ i) in
+          let args_arr = getf cap _cap_args in
+          let argc = getf cap _cap_arg_count in
+          let ranges =
+            let rec loop2 a acc2 =
+              if a >= argc then List.rev acc2
+              else
+                let ar = !@(args_arr +@ a) in
+                loop2 (a + 1) ((getf ar _arg_min, getf ar _arg_max) :: acc2)
+            in
+            loop2 0 []
+          in
+          loop (i + 1)
+            ((getf cap _cap_id, ranges, getf cap _cap_settle) :: acc)
+      in
+      loop 0 []
+    in
+    let port = getf d _d_default_port in
+    Some
+      {
+        d_name = getf d _d_name;
+        d_endpoint_kind = getf d _d_endpoint;
+        d_default_port = (if port = 0 then None else Some port);
+        d_threading = threading_name (getf d _d_threading);
+        d_capabilities = caps;
+      }
+
+let open_device r ~driver ~address ~port ~settle_ms =
+  let status = allocate int 0 in
+  let dev =
+    apollo_device_open_fn r driver
+      (match address with Some a -> a | None -> "")
+      (match port with Some p -> p | None -> 0)
+      settle_ms status
   in
-  Result.map (fun () -> bulb) result
+  if is_null dev then
+    Error
+      (Printf.sprintf "apollo_device_open(%s) failed: %s (%d)" driver
+         (status_name !@status) !@status)
+  else Ok dev
 
-let on light =
-  check_status "apollo_light_on" (apollo_light_on light)
+let invoke dev ~capability args =
+  let n = List.length args in
+  let arr = allocate_n value_t ~count:(max 1 n) in
+  List.iteri
+    (fun i v -> setf (!@(arr +@ i)) _integer (Int32.of_int v))
+    args;
+  check_status "apollo_device_invoke"
+    (apollo_device_invoke_fn dev capability arr n)
 
-let off light =
-  check_status "apollo_light_off" (apollo_light_off light)
+let on dev = invoke dev ~capability:"power" [ 1 ]
+let off dev = invoke dev ~capability:"power" [ 0 ]
+let brightness dev v = invoke dev ~capability:"brightness" [ v ]
+let hsv dev h s v = invoke dev ~capability:"hsv" [ h; s; v ]
+let color_temp dev t = invoke dev ~capability:"color_temp" [ t ]
 
-let brightness light v =
-  check_status "apollo_light_brightness"
-    (apollo_light_brightness light v)
+type discovered = {
+  dsc_name : string;
+  dsc_address : string;
+  dsc_port : int;
+}
 
-let hsv light h s v =
-  check_status "apollo_light_hsv" (apollo_light_hsv light h s v)
-
-let color_temp light temp =
-  check_status "apollo_light_color_temp"
-    (apollo_light_color_temp light temp)
+let discover r driver =
+  let results = ref [] in
+  let sink : (ptr void @-> string @-> string @-> int @-> returning void) funptr =
+    mk (fun _user name address port ->
+        results :=
+          { dsc_name = name; dsc_address = address; dsc_port = port }
+          :: !results)
+  in
+  let status = apollo_device_discover_fn r driver sink null in
+  match check_status "apollo_device_discover" status with
+  | Ok () -> Ok (List.rev !results)
+  | Error _ as e -> e

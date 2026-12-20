@@ -168,3 +168,15 @@ let manifest_to_json (m : plugin_manifest) =
     "{\"name\":\"%s\",\"endpoint_kind\":\"%s\",\"default_port\":%d,\"threading\":\"%s\",\"capabilities\":[%s]}"
     (json_escape m.driver_name) (json_escape m.endpoint_kind) port
     (threading_to_string m.threading) caps
+
+let upward_find rel =
+  let rec search depth dir =
+    if depth < 0 then None
+    else
+      let candidate = Filename.concat dir rel in
+      if Sys.file_exists candidate then Some candidate
+      else
+        let parent = Filename.dirname dir in
+        if String.equal parent dir then None else search (depth - 1) parent
+  in
+  search 8 (Sys.getcwd ())
