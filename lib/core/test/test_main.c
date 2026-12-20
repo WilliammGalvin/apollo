@@ -1,4 +1,5 @@
 #include "apollo/driver.h"
+#include "apollo/driver_util.h"
 #include "apollo/registry.h"
 #include <assert.h>
 #include <dlfcn.h>
@@ -38,5 +39,20 @@ int main(void) {
   assert(nope == NULL && st == APOLLO_ERR_UNSUPPORTED);
   apollo_device_close(dev);
   apollo_registry_free(r);
+
+  {
+    char buf[4]; apollo_buf_t b; apollo_buf_init(&b, buf, sizeof buf);
+    assert(apollo_buf_puts(&b, "toolong") < 0);
+    assert(buf[sizeof buf - 1] == '\0');
+    int sv[2]; assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sv) == 0);
+    assert(apollo_send_all(sv[0], "abcd", 4) == 0);
+    char got[5] = {0}; assert(apollo_recv_exact(sv[1], got, 4) == 0);
+    assert(strcmp(got, "abcd") == 0);
+    assert(apollo_send_length_prefixed(sv[0], "xy", 2) == 0);
+    char lp[8] = {0}; int lp_len = 0;
+    assert(apollo_recv_length_prefixed(sv[1], lp, sizeof lp, &lp_len) == 0);
+    assert(lp_len == 2 && strcmp(lp, "xy") == 0);
+    close(sv[0]); close(sv[1]);
+  }
   return 0;
 }
