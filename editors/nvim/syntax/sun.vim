@@ -17,7 +17,7 @@ syn match sunDurationUnit contained "\%(ms\|s\|m\)\>"
 syn match sunDuration "[0-9]\+\%(ms\|s\|m\)\>" contains=sunDurationUnit
 
 " Command and control keywords.
-syn keyword sunControl start loop
+syn keyword sunControl start loop parallel
 syn keyword sunCommand on off brightness hsv temp wait log
 syn keyword sunDeviceOption using address id port settle
 syn keyword sunRgb rgb

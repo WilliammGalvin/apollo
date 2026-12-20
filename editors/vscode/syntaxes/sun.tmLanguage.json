@@ -8,6 +8,7 @@
     { "include": "#directive" },
     { "include": "#entry" },
     { "include": "#loop" },
+    { "include": "#parallel" },
     { "include": "#duration" },
     { "include": "#command-keyword" },
     { "include": "#device-option-keyword" },
@@ -49,6 +50,10 @@
     "loop": {
       "match": "\\bloop\\b",
       "name": "keyword.control.loop.sun"
+    },
+    "parallel": {
+      "match": "\\bparallel\\b",
+      "name": "keyword.control.parallel.sun"
     },
     "duration": {
       "match": "\\b(\\d+)((?:ms|s|m))\\b",

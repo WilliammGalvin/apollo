@@ -202,9 +202,33 @@ result is never trusted by `apollo run`.
 
 ## Execution semantics
 
-- Statements run top to bottom, one at a time. There is no parallelism.
+- Statements run top to bottom, one at a time, unless they are inside
+  a `parallel:` block (below).
 - A group command expands to its member devices at command time, in
   group declaration order.
+- `parallel:` is fork-join: each top-level statement in the indented
+  block is a branch running concurrently (one thread per branch);
+  the block completes when every branch completes, then sequential
+  execution resumes. `parallel:` blocks nest. `wait` pauses only its
+  own branch. Two branches may target the same device — the
+  scheduler serializes that device's jobs.
+- Inside a branch, a group command submits all member jobs, then
+  awaits them all. Outside `parallel:`, group members run one at a
+  time in declaration order (submit, await, next).
+- Every device command goes through the C scheduler: jobs for one
+  device run FIFO and never overlap; across devices, ready devices
+  are served round-robin. A capability's `settle` is the minimum gap
+  *after* that capability's job completes; the next job to the same
+  device waits until `last completion + max(previous capability
+  settle, device settle)` (no gate before the first job). A gated
+  device never blocks ready ones. See `drivers-and-c-interface.md`.
+- First error in a branch cancels that branch's and the block's
+  queued jobs, lets running jobs finish, names the device, and aborts
+  the whole program — execution does not continue after the block.
+  `loop inf:` inside a branch is permitted; such a block then joins
+  only via error or interrupt.
+- Interrupting (`SIGINT`) cancels queued jobs, wakes branch sleeps,
+  awaits running jobs, and exits with status 130.
 - `wait <duration>` pauses for that duration, converted to
   milliseconds.
 - `loop <n>:` repeats its indented block `n` times. `loop 0:` never
@@ -232,7 +256,6 @@ before it can be implemented:
 - REPL or interactive mode
 - Variables and expressions (no assignment, arithmetic, or computed values)
 - Conditionals (`if`/`else`, sensors, device-state reads)
-- Parallel blocks or concurrency
 - Named scenes, fades, composite durations (`1m30s`), and `sun --check`
 
 ## Device registry and driver manifests

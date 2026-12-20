@@ -108,7 +108,7 @@ Apollo ships three bundled plugin packages (installed under
 |---|---|---|---|
 | Kasa | `"kasa"` | `tcp-host` (default port 9999) | Sends commands to TP-Link bulbs (legacy port 9999 only) |
 | Debug | `"debug"` | `none` | Prints commands instead of sending them; discovery returns one simulated candidate |
-| Simulated plug | `"simulated_plug"` | `none` | Power-only proof driver: appends commands to `$SIMPLUG_LOG` if set, never touches hardware |
+| Simulated plug | `"simulated_plug"` | `none` | Power-only proof driver: appends timestamped commands to `$SIMPLUG_LOG` if set, never touches hardware |
 
 To write your own, create a plugin folder with a `driver.sun` and a
 library built against `apollo/driver.h` (and optionally the
@@ -117,6 +117,43 @@ header-only `apollo/driver_util.h` transport helpers) exporting
 (`$APOLLO_PLUGIN_PATH`, `$XDG_DATA_HOME/apollo/plugins`, `./plugins`,
 or the bundled directory), run `apollo plugins verify`, register
 devices with `apollo devices add`, and run a scene.
+
+## Scheduler and threading lanes
+
+Every device command in a scene is a job submitted to the C-core
+scheduler (`apollo/scheduler.h`): `apollo_scheduler_submit` returns a
+job handle, `apollo_job_await` blocks the caller until it resolves
+with an `apollo_status_t`. The scheduler invariant set:
+
+- **Per-device serialization.** Two jobs for one device never
+  overlap; within a device they run FIFO.
+- **Round-robin fairness.** A ready device whose queue is non-empty
+  is served in rotation (least-recently served first, insertion
+  order breaking ties), so no device or branch starves another and a
+  settle-gated device never blocks ready ones.
+- **Settle gates.** A capability's `settle_ms` is the gap measured
+  *after* that capability's job completes. The device's next job is
+  dispatchable at `last_completion + max(previous capability settle,
+  device settle)` on a monotonic clock (no gate before the first
+  job). E.g. after a `brightness` job with settle 800ms, the next job
+  waits 800ms even if it is an `hsv` job whose own settle is 100ms;
+  that 100ms then applies after the `hsv` job.
+- **Threading lanes.** A driver's declared `@threading` decides how
+  its jobs may overlap: `serial` = one global lane per driver name
+  (two devices on the same serial driver never run at once),
+  `per-device` = serialization per connector instance, `parallel` =
+  no lane beyond the per-device invariant above.
+- **Cancellation.** Only queued jobs cancel (`apollo_job_cancel`
+  returns 1; `apollo_scheduler_cancel_all` cancels everything
+  queued); cancelled jobs resolve as `APOLLO_ERR_CANCELLED`. Running
+  jobs always complete. `apollo_scheduler_free` cancels queued jobs
+  and joins the workers.
+
+Dispatch runs on a small worker pool (default 4 workers, tunable via
+`apollo_scheduler_options_t.worker_count`). The scheduler clock is
+injectable (`now_ms`/`sleep_until_ms`) for C unit tests only — there
+is no virtual-time mode for `apollo run`; end-to-end timing tests use
+the simulated plug fixture with millisecond settles.
 
 ## Build your own API on top
 
