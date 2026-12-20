@@ -16,8 +16,8 @@ bottom and do the hardware-specific work.
 
 | Layer | Location | What it does |
 |---|---|---|
-| Drivers | `lib/drivers/{kasa,debug}` | Register themselves by name (`kasa`, `debug`) and send commands to hardware. The debug driver prints commands instead of sending them. |
-| C core | `lib/core` | Defines `apollo_light_t` and the connector interface every driver implements. Finds the registered driver and routes each command to it. |
+| Drivers | `lib/drivers/{kasa,debug,simulated_plug}` (installed as plugin packages under `share/apollo/plugins/`) | Each exports an `apollo_driver_entry` descriptor (name, endpoint kind, capabilities) and sends commands to hardware. The debug driver prints commands instead of sending them; `simulated_plug` is a power-only proof driver with no hardware. External plugins are cloned into a plugins directory and loaded with `dlopen` — no Apollo recompile. |
+| C core | `lib/core` | Defines the plugin ABI (`apollo/driver.h`): capability descriptors validated at invoke time, a per-instance registry/loader, and device handles. Finds the loaded driver and routes each capability invocation to it. |
 | OCaml API | `lib/ocaml` | Lets OCaml programs call the C library without touching ctypes themselves. |
 | Apps | `apps/interpreter`, `apps/lsp` | The Sun interpreter and the language server, sharing one Sun frontend: lexer, parser, and the `Sun_check` checker. |
 | Editors | `editors/{vscode,nvim}` | Highlighting and language-server clients for VS Code and Neovim. |
@@ -37,9 +37,11 @@ Say a Sun line reads `A brightness 50`:
 4. **The error travels back.** The interpreter reports the failure
    and stops. Nothing pretends to have succeeded.
 
-To support new hardware, add a directory under `lib/drivers/<name>/`
-that implements the connector interface and registers a name. The core
-and every app stay as they are. The
+To support new hardware, publish a plugin folder (a `driver.sun`
+manifest plus a shared library exporting `apollo_driver_entry`), then
+`apollo plugins verify` it and register devices with
+`apollo devices add` — no recompiling Apollo. The core and every app
+stay as they are. The
 [driver contract](https://github.com/WilliammGalvin/apollo/blob/main/lib/drivers/README.md)
 lists the functions a driver must provide. To build your own API on
 the same interface instead, see

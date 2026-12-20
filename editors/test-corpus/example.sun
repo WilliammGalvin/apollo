@@ -1,7 +1,7 @@
 % Sun example corpus: one of each construct from docs/sun-language.md
 % (Highlighting fixture only -- never executed by automated checks.)
 @device A using "kasa" address "10.88.111.62"
-@device B using "debug" address "10.88.111.63"
+@device B using "debug"
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:

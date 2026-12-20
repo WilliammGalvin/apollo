@@ -102,12 +102,14 @@ let approx = "\xe2\x89\x88"
 
 let device_hover (d : Sun_parser.Ast.device) =
   match d.ref_ with
-  | Sun_parser.Ast.Inline { driver; address; port } ->
-      let addr = Option.value ~default:"" address in
-      let port_s =
-        match port with Some p -> string_of_int p | None -> "default"
-      in
-      Printf.sprintf "%s %s %s:%s via %s" d.name em_dash addr port_s driver
+  | Sun_parser.Ast.Inline { driver; address; port } -> (
+      match address with
+      | Some addr ->
+          let port_s =
+            match port with Some p -> string_of_int p | None -> "default"
+          in
+          Printf.sprintf "%s %s %s:%s via %s" d.name em_dash addr port_s driver
+      | None -> Printf.sprintf "%s %s via %s" d.name em_dash driver)
   | Sun_parser.Ast.Registered n ->
       Printf.sprintf "%s %s registered device '%s'" d.name em_dash n
 
@@ -294,7 +296,7 @@ let completion_item label kind detail =
 
 let directive_items =
   [
-    completion_item "@device" 14 "device declaration: @device Name [ \"host\", port, \"driver\" ]";
+    completion_item "@device" 14 "device declaration: @device Name, or @device Name using \"driver\" [address \"host\"]";
     completion_item "@color" 14 "colour declaration: @color name = rgb r g b";
     completion_item "@group" 14 "group declaration: @group name = [A, B]";
   ]

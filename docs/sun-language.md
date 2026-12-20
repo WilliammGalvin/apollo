@@ -18,7 +18,8 @@ execution does.
 
 ```sun title="example.sun"
 % comment
-@device A [ "10.88.111.62", 9999, "kasa" ]
+@device kitchen_bulb
+@device spare using "debug"
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:
@@ -39,10 +40,10 @@ start:
 |---|---|---|
 | Directives | `@device`, `@color`, `@group` | `@` starts a declaration. Declarations come before `start:`. |
 | Entry keyword | `start:` | Exactly one `start:` block per program. |
-| Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb` | Command words and loop and color keywords. |
+| Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb`, `using`, `address`, `id`, `port`, `settle` | Command words, loop and color keywords, and `@device` option keywords. |
 | Durations | `<integer><unit>`, where the unit is `ms`, `s`, or `m` (for example `500ms`, `5s`, `1m`) | A unit is required. A bare integer after `wait` is invalid. Durations are converted to milliseconds. |
 | Integers | Non-negative decimal literals in declarations and commands; loop counts are non-negative | Range-checked after parsing; see Validation ranges. |
-| Strings | Double-quoted, for example `"10.88.111.62"`, `"kasa"` | Used for device host and driver name. See the escape rules under Lexical grammar. |
+| Strings | Double-quoted, for example `"10.88.111.62"`, `"kasa"` | Used for device addresses, ids, and driver names. See the escape rules under Lexical grammar. |
 | Identifiers | Device, color, and group names, for example `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and matters, so `A` and `a` are different names. |
 | Comments | `%` to end of line | Line comments only. |
 | Punctuation | `[` `]` `,` `=` `:` | Brackets and commas in device and group declarations; `=` in `@color` and `@group`; `:` after `start:` and `loop …:`. |
@@ -73,6 +74,7 @@ token       := "@" | "=" | "[" | "]" | "," | ":"
 keyword     := "device" | "color" | "group" | "start" | "loop" | "inf"
              | "rgb" | "log" | "wait" | "on" | "off"
              | "brightness" | "hsv" | "temp"
+             | "using" | "address" | "id" | "port" | "settle"
 STRING      := '"' { <any character except '"'> } '"'
 DURATION    := digit+ ("ms" | "s" | "m")
 INT         := digit+
@@ -119,7 +121,9 @@ are line-oriented; blank lines may appear between them.
 program        := { declaration } start-block
 declaration    := device-decl | color-decl | group-decl
 
-device-decl    := "@" "device" IDENT "[" STRING "," INT "," STRING "]" eol
+device-decl    := "@" "device" IDENT eol                            (registered reference)
+                  | "@" "device" IDENT "using" STRING device-opts eol (inline)
+device-opts    := [ ("address" STRING | "id" STRING) ] [ "port" INT ] [ "settle" DURATION ]
 color-decl     := "@" "color" IDENT "=" "rgb" INT INT INT eol
 group-decl     := "@" "group" IDENT "=" "[" IDENT { "," IDENT } "]" eol
 
@@ -150,9 +154,22 @@ grammar:
   somewhere in the program. Declaration order is not significant.
 - Group members are devices declared in the program. Groups are flat;
   a group name is not a valid member.
-- Driver names in `@device` must be `kasa` or `debug`.
-- Numeric ranges are as listed under Validation ranges. Color
-  temperature is 1800–10000.
+- Driver names in an inline `@device` must be among the drivers
+  discovered from plugin manifests (`apollo plugins list`); there is
+  no hard-coded driver list. A registered reference must name a
+  device in `devices.sun` (see Device registry below), and that
+  device's driver must be discovered and valid — otherwise checking
+  fails before any device is contacted, naming the plugin problem.
+- An inline `@device` name may not collide with a registered device
+  name. Endpoint requirements follow the driver's manifest: an
+  `address` is required for `tcp-host` drivers, an `id` for `id`
+  drivers, and neither is allowed for `none` drivers.
+- Numeric ranges are as listed under Validation ranges, except that
+  command-argument ranges (brightness, hsv, temp, power) are the
+  *driver-declared* capability ranges from its manifest, and a verb
+  whose capability the device's driver does not declare is a
+  compile error. Color temperature is 1800–10000 for the bundled
+  drivers.
 
 `@color` declarations use `rgb R G B`. A named color used in `hsv`
 converts RGB→HSV when the command runs. A numeric `hsv` command takes
@@ -176,8 +193,12 @@ contacted. A program that fails checking never reaches a device.
 Beyond ranges, the checker rejects duplicate device or group names
 (one target namespace) and duplicate color names (a separate
 namespace). Every referenced device, group, and color must be
-declared, groups must reference declared devices, and driver names
-must be `kasa` or `debug`.
+declared, groups must reference declared devices, inline driver
+names must be discovered drivers, and registered references must
+resolve in the device registry. At runtime the loader also
+re-validates each plugin's descriptor against its manifest and
+refuses a mismatched plugin; a previous `apollo plugins verify`
+result is never trusted by `apollo run`.
 
 ## Execution semantics
 
@@ -193,6 +214,10 @@ must be `kasa` or `debug`.
 - Checker errors stop the program before it runs: the interpreter
   reports them and exits non-zero; the language server publishes the
   same diagnostics (range, message, severity Error, `source="sun"`).
+- A device command resolves scene declaration → registry entry →
+  manifest defaults → driver `create`. Registered-reference scenes
+  contain no host/port/driver text; the inline form
+  (`@device A using "debug"`) remains for one-offs and tests.
 - Device failures during execution are errors, not silent successes.
   A group command aborts on the first failing member and names the
   device.
@@ -209,6 +234,48 @@ before it can be implemented:
 - Conditionals (`if`/`else`, sensors, device-state reads)
 - Parallel blocks or concurrency
 - Named scenes, fades, composite durations (`1m30s`), and `sun --check`
+
+## Device registry and driver manifests
+
+Two declarative formats share the Sun lexer (they are not scenes:
+no `start:` block). They are external configuration, managed with
+the `apollo` CLI.
+
+A driver manifest (`driver.sun`, one per plugin folder) declares
+the driver name (which must equal the folder name), its shared
+library, endpoint kind, default port, threading, and capabilities
+with argument ranges and per-capability settle times:
+
+```text
+@driver kasa
+@plugin "libapollo_kasa.so"
+@abi 1
+@endpoint tcp-host
+@default-port 9999
+@threading per-device
+@capability power 0 1 settle 0ms
+@capability brightness 0 100 settle 100ms
+```
+
+The device registry (`~/.config/apollo/devices.sun`, or
+`$XDG_CONFIG_HOME/apollo/devices.sun`) registers logical devices
+once; scenes then name them with `@device NAME`:
+
+```text
+@device kitchen_bulb using "kasa" address "10.88.111.62"
+@device desk_lamp using "hue" id "bridge-1/living-room"
+@timing kitchen_bulb settle 800ms
+```
+
+`apollo devices add|list|show` manages this file (atomic writes;
+duplicate names rejected), `apollo devices discover` prints
+candidates a driver reports (the debug driver returns one simulated
+candidate) without registering anything, and `apollo plugins
+list|verify` inspects drivers. Resolution order is: scene
+declaration, then registry entry, then manifest defaults
+(default port), then the driver. A `@timing` settle on the device
+definition is the device's settle floor on top of capability
+settle; there are no scene-level timing overrides in v1.
 
 ## Decisions (Q1–Q15)
 
@@ -229,11 +296,20 @@ so the language, the tools, and this reference stay in step.
   that would overflow the implementation integer are rejected.
 - **Q8** Group partial failure: abort on the first failing member,
   naming the device.
-- **Q9** Unknown drivers: static validation against `kasa` and
-  `debug`.
-- **Q10** Configuration: literal declarations in the script only (v1);
-  external configuration would be a post-v1 change.
-- **Q11** CLI: `sun <file.sun>`; no `--check` mode in v1.
+- **Q9** Unknown drivers: validation against the discovered-and-
+  verified driver set from plugin manifests (`driver.sun`), not a
+  hard-coded list. *(Amended 2026-12-20, driver platform: drivers
+  are discovered plugins; the checker is capability-aware and
+  `apollo run` re-validates descriptors against manifests at
+  runtime.)*
+- **Q10** Configuration: registered devices in `devices.sun` are
+  external configuration (the first external file; general imports
+  remain post-v1). Scenes may reference registered devices by name
+  or declare inline one-off devices. *(Amended 2026-12-20, driver
+  platform.)*
+- **Q11** CLI: `apollo run <file.sun>`; the `sun` binary is retired
+  (`sun` survives only as the script file extension); no `--check`
+  mode in v1. *(Amended 2026-12-20, driver platform.)*
 - **Q12** npm: root workspaces, `@apollo/<name>` packages.
   *Superseded (2026-12-20): the dashboard and TypeScript client were
   removed; npm workspaces now cover `@apollo/docs` only. See

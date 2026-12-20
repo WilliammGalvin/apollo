@@ -37,46 +37,39 @@ languages makes possible.
 
 The contract lives in two headers in `lib/core/include/apollo/`:
 
-- `light.h` declares `apollo_light_t`, the connector vtable, the
-  status enum, and the light commands.
-- `registry.h` declares how drivers register themselves and how
-  callers look one up by name.
+- `driver.h` is the ABI-frozen plugin header: statuses, capability
+  descriptors, the plugin descriptor, and the connector lifecycle.
+- `registry.h` declares the per-instance registry (`dlopen` loader,
+  driver lookup, device open/invoke/close/discover).
 
-A light is a host, a port, and a connector:
+A plugin exports exactly one descriptor:
 
-```c title="lib/core/include/apollo/light.h"
-typedef struct apollo_light {
-  char host[64];
-  int port;
-  apollo_connector_t *connector;
-} apollo_light_t;
+```c title="lib/core/include/apollo/driver.h"
+typedef struct apollo_plugin_descriptor {
+  uint32_t abi_version;              /* APOLLO_PLUGIN_ABI_VERSION = 1 */
+  uint32_t struct_size;
+  const char *name;                  /* e.g. "kasa" */
+  const char *endpoint_kind;         /* "tcp-host", "id", "none", ... */
+  int default_port;                  /* 0 = driver has none */
+  int threading;                     /* serial | per-device | parallel */
+  const apollo_capability_t *capabilities;
+  size_t capability_count;
+  apollo_connector_t *(*create)(const char *address, int port);
+  int (*discover)(apollo_discovery_sink sink, void *user);  /* may be NULL */
+} apollo_plugin_descriptor_t;
+
+const apollo_plugin_descriptor_t *apollo_driver_entry(void);
 ```
 
-You get a connector from the registry by driver name, bind it to a
-host and port, then call commands on the light:
+The core validates every invocation against the capability schema
+(argument count and ranges) before calling the driver's `build`
+function, returning `APOLLO_ERR_INVALID_ARG` without touching the
+driver; an undeclared capability returns `APOLLO_ERR_UNSUPPORTED`.
 
-```c title="main.c"
-apollo_connector_t *conn = apollo_create_connector("debug");
-apollo_light_t light;
-apollo_light_init(&light, "127.0.0.1", 9999, conn);
-
-apollo_light_on(&light);
-apollo_light_brightness(&light, 80);
-```
-
-Every command returns an `apollo_status_t`: `APOLLO_OK` on success, or
-`APOLLO_ERR_CONNECT`, `APOLLO_ERR_SEND`, or `APOLLO_ERR_TIMEOUT` when
-something fails. Your API translates that status into whatever errors
-fit its own surface.
-
-| Call | What it does |
-|---|---|
-| `apollo_create_connector(name)` | Look up a registered driver by name, such as `"kasa"` or `"debug"` |
-| `apollo_light_init(light, host, port, connector)` | Bind a connector to a host and port |
-| `apollo_light_on` / `apollo_light_off` | Turn the light on or off |
-| `apollo_light_brightness(light, 0-100)` | Set brightness |
-| `apollo_light_hsv(light, hue, sat, val)` | Set color by hue, saturation, and value |
-| `apollo_light_color_temp(light, temp)` | Set color temperature |
+Every command returns an `apollo_status_t`: `APOLLO_OK` on success,
+or a negative status (`APOLLO_ERR_CONNECT`, `APOLLO_ERR_SEND`,
+`APOLLO_ERR_TIMEOUT`, and the additive plugin codes in `driver.h`).
+A driver's `send_command` returns these negatives directly.
 
 Ranges are checked by the layer above the core, not in these headers:
 the Sun checker for scripts. If you build your own API, enforce the
@@ -91,48 +84,39 @@ and pretends it worked.
 
 ## Drivers
 
-A driver implements the `apollo_connector_t` vtable. It has five
-functions: four that serialize a command into a buffer, and one that
-sends it.
+A driver implements one entry per declared capability: a `build`
+function that serializes arguments into a bounded buffer, plus the
+connector's `send_command` that transmits it. `create` must not touch
+the network; it only binds an endpoint.
 
-| Function | Job |
-|---|---|
-| `build_on(buf, max_len, on)` | Serialize an on or off command |
-| `build_brightness(buf, max_len, brightness)` | Serialize a brightness command |
-| `build_hsv(buf, max_len, hue, sat, val)` | Serialize an HSV command |
-| `build_color_temp(buf, max_len, temp)` | Serialize a color temperature command |
-| `send_command(host, port, cmd, response, max_len)` | Send the built command and write any reply into `response` |
+A plugin is a folder containing a `driver.sun` manifest (name,
+endpoint kind, default port, threading, capabilities with ranges and
+settle times) and the shared library the manifest names. The
+manifest and the descriptor must agree field for field:
+`apollo plugins verify` probes this in a subprocess, and
+`apollo run` re-validates it in-process before creating any device.
+Verification proves validity, not safety: a plugin `.so` is arbitrary
+native code running with your privileges.
 
-Returning a negative value means failure. The core turns that into
-`APOLLO_ERR_SEND` for your caller.
+Names are public contract: Sun `@device` declarations refer to
+drivers by name, so never rename an existing one.
 
-A driver registers itself under a stable name when it loads:
+Apollo ships three bundled plugin packages (installed under
+`share/apollo/plugins/`):
 
-```c title="drivers/<name>/src/<name>.c"
-__attribute__((constructor)) static void register_driver(void) {
-  apollo_register_connector("mydevice", mydevice_connector_new);
-}
-```
-
-The aggregate `apollo` library links every driver in, which is what
-pulls that registration into your process. Names are public contract:
-Sun `@device` declarations refer to drivers by name, so never rename
-an existing one.
-
-Apollo ships two drivers:
-
-| Driver | Registered name | Constructor | What it does |
+| Driver | Registered name | Endpoint | What it does |
 |---|---|---|---|
-| Kasa | `"kasa"` | `kasa_connector_new` | Sends commands to TP-Link bulbs (legacy port 9999 only) |
-| Debug | `"debug"` | `debug_connector_new` | Prints commands instead of sending them |
+| Kasa | `"kasa"` | `tcp-host` (default port 9999) | Sends commands to TP-Link bulbs (legacy port 9999 only) |
+| Debug | `"debug"` | `none` | Prints commands instead of sending them; discovery returns one simulated candidate |
+| Simulated plug | `"simulated_plug"` | `none` | Power-only proof driver: appends commands to `$SIMPLUG_LOG` if set, never touches hardware |
 
-To add a third, create `lib/drivers/<name>/` with a header declaring
-`<name>_connector_new`, a source file implementing the five functions
-and the registration, and a `CMakeLists.txt` that builds it against
-`apollo_core`. Then add it to the root build and link it into the
-aggregate library. The step-by-step version, with the full contract,
-is in the
-[driver guide](https://github.com/WilliammGalvin/apollo/blob/main/lib/drivers/README.md).
+To write your own, create a plugin folder with a `driver.sun` and a
+library built against `apollo/driver.h` (and optionally the
+header-only `apollo/driver_util.h` transport helpers) exporting
+`apollo_driver_entry`. Clone it into a plugins directory
+(`$APOLLO_PLUGIN_PATH`, `$XDG_DATA_HOME/apollo/plugins`, `./plugins`,
+or the bundled directory), run `apollo plugins verify`, register
+devices with `apollo devices add`, and run a scene.
 
 ## Build your own API on top
 
@@ -163,8 +147,8 @@ Sun scripts run on. The library owns the `dlopen` of `libapollo.so`
 and the ctypes bindings, and it translates C status codes into OCaml
 `(unit, string) result` values. Apps built on it never touch ctypes or
 FFI directly. Its calls mirror the C functions:
-`create_connector`, `init`, `on`, `off`, `brightness`, `hsv`, and
-`color_temp`.
+`registry_new`, `load_plugin`, `open_device`, `invoke` (plus typed
+`on`/`off`/`brightness`/`hsv`/`color_temp` wrappers) and `discover`.
 
 The OCaml API is not special. It is one caller of the interface,
 which is the point: yours would be another.

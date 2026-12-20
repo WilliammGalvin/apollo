@@ -19,6 +19,7 @@ syn match sunDuration "[0-9]\+\%(ms\|s\|m\)\>" contains=sunDurationUnit
 " Command and control keywords.
 syn keyword sunControl start loop
 syn keyword sunCommand on off brightness hsv temp wait log
+syn keyword sunDeviceOption using address id port settle
 syn keyword sunRgb rgb
 syn keyword sunInf inf
 
@@ -39,6 +40,7 @@ hi def link sunString String
 hi def link sunDirective PreProc
 hi def link sunControl Statement
 hi def link sunCommand Keyword
+hi def link sunDeviceOption Keyword
 hi def link sunRgb Type
 hi def link sunInf Constant
 hi def link sunDuration Number

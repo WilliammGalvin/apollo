@@ -12,3 +12,8 @@ if(APOLLO_BUILD_TESTS)
   add_test(NAME apollo_core_tests COMMAND apollo_core_tests
            WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
 endif()
+
+# Installed layout (spec section 3): library + SDK headers.
+install(TARGETS apollo_core LIBRARY DESTINATION lib)
+install(DIRECTORY include/apollo/ DESTINATION include/apollo
+        FILES_MATCHING PATTERN "*.h")

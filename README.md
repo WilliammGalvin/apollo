@@ -18,7 +18,7 @@ A Sun scene looks like this (shortened from
 [`finite.sun`](apps/interpreter/examples/finite.sun)):
 
 ```sun
-@device A [ "127.0.0.1", 9999, "debug" ]
+@device A using "debug"
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:

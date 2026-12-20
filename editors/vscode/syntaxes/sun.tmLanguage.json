@@ -10,6 +10,7 @@
     { "include": "#loop" },
     { "include": "#duration" },
     { "include": "#command-keyword" },
+    { "include": "#device-option-keyword" },
     { "include": "#inf-keyword" },
     { "include": "#rgb-keyword" },
     { "include": "#integer" },
@@ -56,6 +57,10 @@
         "1": { "name": "constant.numeric.sun" },
         "2": { "name": "constant.other.unit.sun" }
       }
+    },
+    "device-option-keyword": {
+      "match": "\\b(using|address|id|port|settle)\\b",
+      "name": "keyword.other.device-option.sun"
     },
     "command-keyword": {
       "match": "\\b(on|off|brightness|hsv|temp|wait|log)\\b",

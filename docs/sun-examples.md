@@ -15,7 +15,7 @@ Here is a scene, shortened from
 in the repository:
 
 ```sun title="finite.sun (shortened)"
-@device A [ "127.0.0.1", 9999, "debug" ]
+@device A using "debug"
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:
@@ -31,9 +31,11 @@ start:
 
 What each line does:
 
-- `@device A [ "127.0.0.1", 9999, "debug" ]` declares device `A`: its
-  host, port, and driver name. The full example also declares `B` the
-  same way.
+- `@device A using "debug"` declares device `A` inline, using the
+  debug driver (no address needed: its endpoint kind is `none`).
+  Devices registered once with `apollo devices add` are instead
+  referenced by name alone, e.g. `@device kitchen_bulb`. The full
+  example also declares `B` the same way.
 - `@color warm = rgb 255 180 80` names a color. When you use the name
   in an `hsv` command, Sun converts it to HSV when the command runs.
 - `@group all = [A, B]` declares a group. Groups hold devices, not

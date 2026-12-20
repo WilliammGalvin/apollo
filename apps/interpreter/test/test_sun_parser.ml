@@ -10,8 +10,8 @@ let check_ctx : Sun_check.context =
       [
         {
           Sun_check.name = "debug";
-          endpoint_kind = "tcp-host";
-          default_port = Some 9999;
+          endpoint_kind = "none";
+          default_port = None;
           capabilities =
             [
               { Sun_check.id = "power"; args = [ (0, 1) ]; settle_ms = 0 };
@@ -73,8 +73,8 @@ let parse_err name src =
       incr failures;
       Printf.printf "FAIL - %s should be rejected\n%!" name
 
-let device_a = "@device A using \"debug\" address \"127.0.0.1\" port 9999\n"
-let device_b = "@device B using \"debug\" address \"127.0.0.1\" port 9999\n"
+let device_a = "@device A using \"debug\"\n"
+let device_b = "@device B using \"debug\"\n"
 
 let () =
   (* named colour parses (plan Task 4 Step 1) *)

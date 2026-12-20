@@ -79,10 +79,10 @@ let notification method_ params =
 let uri = "file:///test.sun"
 
 let bad_src =
-  "@device A using \"debug\" address \"127.0.0.1\" port 9999\nstart:\n  A hsv nope\n"
+  "@device A using \"debug\"\nstart:\n  A hsv nope\n"
 
 let good_src =
-  "@device A using \"debug\" address \"127.0.0.1\" port 9999\nstart:\n  A on\n"
+  "@device A using \"debug\"\nstart:\n  A on\n"
 
 let did_open text =
   notification "textDocument/didOpen"
@@ -118,7 +118,7 @@ let pos_params line character =
     ]
 
 let feature_src =
-  "@device A using \"debug\" address \"127.0.0.1\" port 9999\n\
+  "@device A using \"debug\"\n\
    @color warm = rgb 255 180 80\n\
    @color red = rgb 255 0 0\n\
    @group all = [A]\n\
@@ -285,9 +285,9 @@ let () =
     (let s = section 12 (Some 13) in
      contains s "\"uri\":\"file:///test.sun\""
      && contains s "\"start\":{\"line\":2,\"character\":7}");
-  check "hover on device use shows host:port via driver"
+  check "hover on device use shows via driver"
     (let s = section 13 (Some 14) in
-     contains s "127.0.0.1:9999 via debug");
+     contains s "via debug");
   check "definition on device use jumps to @device declaration"
     (let s = section 14 (Some 15) in
      contains s "\"start\":{\"line\":0,\"character\":8}");

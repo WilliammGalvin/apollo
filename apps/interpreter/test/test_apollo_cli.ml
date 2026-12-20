@@ -128,7 +128,7 @@ let () =
             run_cmd (Printf.sprintf "%s %s" bin args)
           in
           let out1, st1 =
-            run "devices add testdev --driver debug --host 127.0.0.1 --port 9999"
+            run "devices add testdev --driver debug"
           in
           check "devices add succeeds"
             (exit_ok st1 && contains_sub out1 "testdev");
@@ -139,7 +139,7 @@ let () =
           check "devices show prints entry"
             (contains_sub out3 "driver: debug");
           let _out4, st4 =
-            run "devices add testdev --driver debug --host 127.0.0.1"
+            run "devices add testdev --driver debug"
           in
           check "devices add duplicate name fails" (not (exit_ok st4));
           let _out5, st5 =
@@ -152,7 +152,44 @@ let () =
             (contains_sub out6 "simulated-device");
           let out7, _ = run "devices discover --driver kasa" in
           check "discover with NULL slot reports not supported"
-            (contains_sub out7 "discovery not supported"))));
+            (contains_sub out7 "discovery not supported");
+          (* simulated plug: power-only, endpoint none, no address needed;
+             registered scene for it checks via the CLI run path only if
+             the plug driver is discoverable from lib/drivers *)
+          (match find_up "lib/drivers/simulated_plug/driver.sun" with
+           | None ->
+               check "simulated_plug manifest present in repo" false
+           | Some _ ->
+               let out8, st8 = run "devices add testplug --driver simulated_plug" in
+               check "devices add simulated_plug (endpoint none)"
+                 (exit_ok st8 && contains_sub out8 "testplug"));
+          (* install-prefix smoke: cmake --install stages the layout and
+             the prefixed apollo lists bundled kasa/debug with no plugin
+             env vars (run from the tmp dir so no dev-tree fallback) *)
+          (match find_up "build/CMakeCache.txt" with
+           | None -> check "cmake build tree present for install smoke" false
+           | Some cache_path ->
+               let build_dir = Filename.dirname cache_path in
+               let prefix =
+                 Filename.concat (Filename.temp_dir ()) "apollo-prefix-test"
+               in
+               let _iout, _ist =
+                 run_cmd
+                   (Printf.sprintf "cmake --install %s --prefix %s >/dev/null 2>&1"
+                      build_dir prefix)
+               in
+               let prefixed_bin = Filename.concat prefix "bin/apollo" in
+               check "install prefix contains bin/apollo"
+                 (Sys.file_exists prefixed_bin);
+               Unix.putenv "APOLLO_PLUGIN_PATH" "";
+               let out9, _ =
+                 run_cmd
+                   (Printf.sprintf
+                      "cd %s && LD_LIBRARY_PATH=%s/lib %s plugins list"
+                      prefix prefix prefixed_bin)
+               in
+               check "prefixed apollo lists bundled kasa and debug"
+                 (contains_sub out9 "kasa" && contains_sub out9 "debug"))));
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
     exit 1)

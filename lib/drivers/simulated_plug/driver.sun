@@ -1,0 +1,6 @@
+@driver simulated_plug
+@plugin "libapollo_simulated_plug.so"
+@abi 1
+@endpoint none
+@threading serial
+@capability power 0 1 settle 0ms

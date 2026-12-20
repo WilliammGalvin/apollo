@@ -2,7 +2,7 @@
 % NOTE: this is the original infinite-loop sample against a real Kasa
 % device — never run it in automated tests. Use examples/finite.sun.
 @device A using "kasa" address "10.88.111.62"
-@device B using "debug" address "x"
+@device B using "debug"
 @color red = rgb 255 0 0
 @color blue = rgb 0 0 255
 start:

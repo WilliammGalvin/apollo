@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <dlfcn.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 const char *fake_last_command(void);
@@ -54,6 +55,7 @@ int main(void) {
     assert(apollo_registry_load_plugin(r2, "build/lib/drivers/debug/libapollo_debug.so") == APOLLO_OK);
     const apollo_plugin_descriptor_t *dd = apollo_registry_find_driver(r2, "debug");
     assert(dd && dd->capability_count == 4);
+    assert(strcmp(dd->endpoint_kind, "none") == 0 && dd->default_port == 0);
     char disc[3][64] = {{0}};
     assert(apollo_device_discover(r2, "debug", disc_sink, &disc) == APOLLO_OK);
     assert(strcmp(disc[0], "simulated-device") == 0);
@@ -66,6 +68,38 @@ int main(void) {
     const apollo_plugin_descriptor_t *k = apollo_registry_find_driver(r3, "kasa");
     assert(k && k->default_port == 9999);
     apollo_registry_free(r3);
+  }
+  {
+    /* simulated_plug: power-only proof driver, writes to $SIMPLUG_LOG */
+    const char *log_path = "build/simplug-test.log";
+    remove(log_path);
+    setenv("SIMPLUG_LOG", log_path, 1);
+    apollo_registry_t *r4 = apollo_registry_new();
+    assert(apollo_registry_load_plugin(r4, "build/lib/drivers/simulated_plug/libapollo_simulated_plug.so") == APOLLO_OK);
+    const apollo_plugin_descriptor_t *sp = apollo_registry_find_driver(r4, "simulated_plug");
+    assert(sp && sp->capability_count == 1);
+    assert(strcmp(sp->endpoint_kind, "none") == 0 && sp->default_port == 0);
+    assert(strcmp(sp->capabilities[0].id, "power") == 0);
+    apollo_status_t st4;
+    apollo_device_t *plug = apollo_device_open(r4, "simulated_plug", "", 0, 0, &st4);
+    assert(plug != NULL && st4 == APOLLO_OK);
+    apollo_value_t pv = {1};
+    assert(apollo_device_invoke(plug, "power", &pv, 1) == APOLLO_OK);
+    pv.integer = 0;
+    assert(apollo_device_invoke(plug, "power", &pv, 1) == APOLLO_OK);
+    /* light verb on a power-only device is refused by the core */
+    assert(apollo_device_invoke(plug, "brightness", &pv, 1) == APOLLO_ERR_UNSUPPORTED);
+    apollo_device_close(plug);
+    apollo_registry_free(r4);
+    unsetenv("SIMPLUG_LOG");
+    FILE *lf = fopen(log_path, "r");
+    assert(lf != NULL);
+    char logbuf[128] = {0};
+    size_t nread = fread(logbuf, 1, sizeof logbuf - 1, lf);
+    fclose(lf);
+    remove(log_path);
+    assert(nread > 0 && strstr(logbuf, "power on") != NULL);
+    assert(strstr(logbuf, "power off") != NULL);
   }
   {
     char buf[4]; apollo_buf_t b; apollo_buf_init(&b, buf, sizeof buf);

@@ -68,7 +68,7 @@ let () =
         | _ -> false);
       check "driver_info sees debug"
         (match Apollo.driver_info registry "debug" with
-        | Some d -> d.Apollo.d_name = "debug" && d.Apollo.d_default_port = Some 9999
+        | Some d -> d.Apollo.d_name = "debug" && d.Apollo.d_default_port = None
         | None -> false));
   Apollo.registry_free registry;
   if !failures > 0 then (
