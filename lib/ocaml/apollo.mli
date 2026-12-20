@@ -49,3 +49,17 @@ type discovered = {
 }
 
 val discover : registry -> string -> (discovered list, string) result
+
+(** Scheduler (C core, spec section 10): every device command is a job;
+    [await_job] blocks the calling thread on the job's C future (the
+    foreign call releases the runtime lock) and releases the job. *)
+
+type scheduler
+type job
+
+val scheduler_new : registry -> worker_count:int -> scheduler
+val submit : scheduler -> device -> capability:string -> int list -> job
+val await_job : job -> (unit, string) result
+val cancel_job : job -> bool
+val cancel_all : scheduler -> unit
+val scheduler_free : scheduler -> unit

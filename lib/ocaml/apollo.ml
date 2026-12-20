@@ -104,6 +104,61 @@ let apollo_device_discover_fn =
 let apollo_device_close_fn =
   foreign ~from:lib "apollo_device_close" (ptr device_t @-> returning void)
 
+(* --- scheduler (apollo/scheduler.h) --- *)
+
+type scheduler_struct
+type job_struct
+
+let scheduler_t : scheduler_struct structure typ = structure "apollo_scheduler"
+
+type scheduler_options_struct
+
+let scheduler_options_t : scheduler_options_struct structure typ =
+  structure "apollo_scheduler_options"
+let _opt_worker_count = field scheduler_options_t "worker_count" int
+let _opt_now_ms =
+  field scheduler_options_t "now_ms"
+    (funptr (ptr void @-> returning uint64_t))
+let _opt_sleep_until_ms =
+  field scheduler_options_t "sleep_until_ms"
+    (funptr (uint64_t @-> ptr void @-> returning void))
+let _opt_clock_user = field scheduler_options_t "clock_user" (ptr void)
+let () = seal scheduler_options_t
+
+let _job_t : job_struct structure typ = structure "apollo_job"
+
+type scheduler = scheduler_struct structure ptr
+
+type job = {
+  job_handle : job_struct structure ptr;
+  job_capability : string;
+}
+
+let apollo_scheduler_new_fn =
+  foreign ~from:lib "apollo_scheduler_new"
+    (ptr registry_t @-> ptr scheduler_options_t @-> returning (ptr scheduler_t))
+
+let apollo_scheduler_submit_fn =
+  foreign ~from:lib "apollo_scheduler_submit"
+    (ptr scheduler_t @-> ptr device_t @-> string @-> ptr value_t @-> int
+     @-> returning (ptr _job_t))
+
+let apollo_job_await_fn =
+  foreign ~from:lib "apollo_job_await" (ptr _job_t @-> returning int)
+
+let apollo_job_cancel_fn =
+  foreign ~from:lib "apollo_job_cancel" (ptr _job_t @-> returning int)
+
+let apollo_job_release_fn =
+  foreign ~from:lib "apollo_job_release" (ptr _job_t @-> returning void)
+
+let apollo_scheduler_cancel_all_fn =
+  foreign ~from:lib "apollo_scheduler_cancel_all"
+    (ptr scheduler_t @-> returning void)
+
+let apollo_scheduler_free_fn =
+  foreign ~from:lib "apollo_scheduler_free" (ptr scheduler_t @-> returning void)
+
 let status_name = function
   | 0 -> "APOLLO_OK"
   | -1 -> "APOLLO_ERR_CONNECT"
@@ -232,3 +287,40 @@ let discover r driver =
   match check_status "apollo_device_discover" status with
   | Ok () -> Ok (List.rev !results)
   | Error _ as e -> e
+
+let scheduler_new registry ~worker_count =
+  let opts = make scheduler_options_t in
+  setf opts _opt_worker_count worker_count;
+  (* clock fields stay NULL (zeroed by [make]): production clocks *)
+  let s = apollo_scheduler_new_fn registry opts in
+  if is_null s then failwith "apollo_scheduler_new failed";
+  s
+
+let submit scheduler dev ~capability args =
+  let n = List.length args in
+  let arr = allocate_n value_t ~count:(max 1 n) in
+  List.iteri
+    (fun i v ->
+      set (arr +@ i) (setf (!@(arr +@ i)) _integer (Int32.of_int v)))
+    args;
+  let handle = apollo_scheduler_submit_fn scheduler dev capability arr n in
+  if is_null handle then
+    failwith (Printf.sprintf "apollo_scheduler_submit(%s) failed" capability);
+  { job_handle = handle; job_capability = capability }
+
+(** Blocks until the job completes, then releases it exactly once. The
+    foreign await releases the OCaml runtime lock while in C, so other
+    threads (branch threads) proceed concurrently. *)
+let await_job job =
+  let status = apollo_job_await_fn job.job_handle in
+  apollo_job_release_fn job.job_handle;
+  match check_status "apollo_job_await" status with
+  | Ok () -> Ok ()
+  | Error msg ->
+      Error (Printf.sprintf "capability %s: %s" job.job_capability msg)
+
+let cancel_job job = apollo_job_cancel_fn job.job_handle <> 0
+
+let cancel_all scheduler = apollo_scheduler_cancel_all_fn scheduler
+
+let scheduler_free scheduler = apollo_scheduler_free_fn scheduler

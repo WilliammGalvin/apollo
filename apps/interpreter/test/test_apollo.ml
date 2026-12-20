@@ -59,7 +59,40 @@ let () =
           check "out-of-range arg is an error"
             (match Apollo.invoke dev ~capability:"brightness" [ 101 ] with
             | Error _ -> true
-            | Ok _ -> false));
+            | Ok _ -> false);
+          (* scheduler surface (plan 4, Task 3) *)
+          let sched = Apollo.scheduler_new registry ~worker_count:2 in
+          let job =
+            Apollo.submit sched dev ~capability:"power" [ 1 ]
+          in
+          check "scheduler await_ok" (Apollo.await_job job = Ok ());
+          let job_err =
+            Apollo.submit sched dev ~capability:"nosuchcap" [ 1 ]
+          in
+          let contains_sub s sub =
+            let n = String.length sub and h = String.length s in
+            let rec loop i =
+              if i + n > h then false
+              else if String.sub s i n = sub then true
+              else loop (i + 1)
+            in
+            if n = 0 then true else loop 0
+          in
+          check "scheduler await error names capability"
+            (match Apollo.await_job job_err with
+            | Error msg -> contains_sub msg "nosuchcap"
+            | Ok _ -> false);
+          let job_cancel =
+            Apollo.submit sched dev ~capability:"power" [ 0 ]
+          in
+          let cancelled = Apollo.cancel_job job_cancel in
+          check "cancel_job consistent with await"
+            (match (cancelled, Apollo.await_job job_cancel) with
+            | true, Error _ -> true
+            | false, Ok _ -> true
+            | _ -> false);
+          Apollo.cancel_all sched;
+          Apollo.scheduler_free sched);
       check "debug discover returns simulated candidate"
         (match Apollo.discover registry "debug" with
         | Ok [ d ] ->
