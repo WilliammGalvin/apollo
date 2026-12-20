@@ -8,5 +8,5 @@ if(APOLLO_BUILD_TESTS)
 endif()
 
 add_subdirectory(lib/core)
-# Bundled driver plugins are added back as they migrate to the
-# descriptor ABI (debug, then kasa); see their respective tasks.
+add_subdirectory(lib/drivers/debug)
+# kasa is added back when it migrates to the descriptor ABI (Task 7).

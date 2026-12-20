@@ -3,9 +3,18 @@
 #include "apollo/registry.h"
 #include <assert.h>
 #include <dlfcn.h>
+#include <stdio.h>
 #include <string.h>
 
 const char *fake_last_command(void);
+
+static void disc_sink(void *user, const char *name, const char *address, int port) {
+  char (*out)[3][64] = user;
+  snprintf((*out)[0], 64, "%s", name);
+  snprintf((*out)[1], 64, "%s", address);
+  /* port packed into third slot as text */
+  snprintf((*out)[2], 64, "%d", port);
+}
 
 int main(void) {
   assert(APOLLO_PLUGIN_ABI_VERSION == 1);
@@ -40,6 +49,17 @@ int main(void) {
   apollo_device_close(dev);
   apollo_registry_free(r);
 
+  {
+    apollo_registry_t *r2 = apollo_registry_new();
+    assert(apollo_registry_load_plugin(r2, "build/lib/drivers/debug/libapollo_debug.so") == APOLLO_OK);
+    const apollo_plugin_descriptor_t *dd = apollo_registry_find_driver(r2, "debug");
+    assert(dd && dd->capability_count == 4);
+    char disc[3][64] = {{0}};
+    assert(apollo_device_discover(r2, "debug", disc_sink, &disc) == APOLLO_OK);
+    assert(strcmp(disc[0], "simulated-device") == 0);
+    assert(strcmp(disc[1], "127.0.0.1") == 0);
+    apollo_registry_free(r2);
+  }
   {
     char buf[4]; apollo_buf_t b; apollo_buf_init(&b, buf, sizeof buf);
     assert(apollo_buf_puts(&b, "toolong") < 0);

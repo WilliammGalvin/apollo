@@ -1,45 +1,80 @@
-#include "apollo/debug.h"
-#include "apollo/registry.h"
+#include "apollo/driver.h"
+#include "apollo/driver_util.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
-static int debug_send_command(const char *host, int port, const char *cmd,
-                              char *response, int max_len) {
-  printf("[DEBUG] %s:%d -> %s\n", host, port, cmd);
-  snprintf(response, max_len, "ok");
+typedef struct { char address[128]; int port; } debug_ctx_t;
+
+static void debug_destroy(void *ctx) { free(ctx); }
+
+static int debug_send_command(void *ctx, const char *cmd, char *response, int max_len) {
+  debug_ctx_t *c = ctx;
+  printf("[DEBUG] %s:%d -> %s\n", c ? c->address : "", c ? c->port : 0, cmd);
+  if (response && max_len > 0) snprintf(response, max_len, "ok");
   return 0;
 }
 
-static int debug_build_on(char *buf, int max_len, int on) {
-  snprintf(buf, max_len, on ? "light on" : "light off");
-  return 0;
-}
-
-static int debug_build_brightness(char *buf, int max_len, int brightness) {
-  snprintf(buf, max_len, "brightness %d", brightness);
-  return 0;
-}
-
-static int debug_build_hsv(char *buf, int max_len, int hue, int sat, int val) {
-  snprintf(buf, max_len, "hsv %d %d %d", hue, sat, val);
-  return 0;
-}
-
-static int debug_build_color_temp(char *buf, int max_len, int temp) {
-  snprintf(buf, max_len, "temp %d", temp);
-  return 0;
-}
-
-apollo_connector_t *debug_connector_new(void) {
-  apollo_connector_t *c = malloc(sizeof(apollo_connector_t));
+static apollo_connector_t *debug_create(const char *address, int port) {
+  debug_ctx_t *ctx = calloc(1, sizeof(*ctx));
+  if (address) snprintf(ctx->address, sizeof ctx->address, "%s", address);
+  ctx->port = port;
+  apollo_connector_t *c = calloc(1, sizeof(*c));
+  c->ctx = ctx;
+  c->destroy = debug_destroy;
   c->send_command = debug_send_command;
-  c->build_on = debug_build_on;
-  c->build_brightness = debug_build_brightness;
-  c->build_hsv = debug_build_hsv;
-  c->build_color_temp = debug_build_color_temp;
   return c;
 }
 
-__attribute__((constructor)) static void debug_register(void) {
-  apollo_register_connector("debug", debug_connector_new);
+static int build_power(void *ctx, const apollo_value_t *args, int argc, char *buf, int max_len) {
+  (void)ctx;
+  if (argc != 1) return -1;
+  apollo_buf_t b; apollo_buf_init(&b, buf, max_len);
+  return apollo_buf_puts(&b, args[0].integer ? "light on" : "light off");
 }
+static int build_brightness(void *ctx, const apollo_value_t *args, int argc, char *buf, int max_len) {
+  (void)ctx;
+  if (argc != 1) return -1;
+  apollo_buf_t b; apollo_buf_init(&b, buf, max_len);
+  return apollo_buf_printf(&b, "brightness %d", args[0].integer);
+}
+static int build_hsv(void *ctx, const apollo_value_t *args, int argc, char *buf, int max_len) {
+  (void)ctx;
+  if (argc != 3) return -1;
+  apollo_buf_t b; apollo_buf_init(&b, buf, max_len);
+  return apollo_buf_printf(&b, "hsv %d %d %d", args[0].integer, args[1].integer, args[2].integer);
+}
+static int build_color_temp(void *ctx, const apollo_value_t *args, int argc, char *buf, int max_len) {
+  (void)ctx;
+  if (argc != 1) return -1;
+  apollo_buf_t b; apollo_buf_init(&b, buf, max_len);
+  return apollo_buf_printf(&b, "temp %d", args[0].integer);
+}
+
+static int debug_discover(apollo_discovery_sink sink, void *user) {
+  if (!sink) return -1;
+  sink(user, "simulated-device", "127.0.0.1", 9999);
+  return 1;
+}
+
+static const apollo_capability_t caps[] = {
+  { .id = "power", .arg_count = 1, .args = { {0, 1} }, .settle_ms = 0, .build = build_power },
+  { .id = "brightness", .arg_count = 1, .args = { {0, 100} }, .settle_ms = 0, .build = build_brightness },
+  { .id = "hsv", .arg_count = 3, .args = { {0, 360}, {0, 100}, {0, 100} }, .settle_ms = 0, .build = build_hsv },
+  { .id = "color_temp", .arg_count = 1, .args = { {1800, 10000} }, .settle_ms = 0, .build = build_color_temp },
+};
+
+static const apollo_plugin_descriptor_t desc = {
+  .abi_version = APOLLO_PLUGIN_ABI_VERSION,
+  .struct_size = sizeof(apollo_plugin_descriptor_t),
+  .name = "debug",
+  .endpoint_kind = "tcp-host",
+  .default_port = 9999,
+  .threading = APOLLO_THREADING_PARALLEL,
+  .capabilities = caps,
+  .capability_count = 4,
+  .create = debug_create,
+  .discover = debug_discover,
+};
+
+const apollo_plugin_descriptor_t *apollo_driver_entry(void) { return &desc; }

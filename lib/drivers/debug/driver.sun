@@ -1,0 +1,10 @@
+@driver debug
+@plugin "libapollo_debug.so"
+@abi 1
+@endpoint tcp-host
+@default-port 9999
+@threading parallel
+@capability power 0 1 settle 0ms
+@capability brightness 0 100 settle 0ms
+@capability hsv 0 360 0 100 0 100 settle 0ms
+@capability color_temp 1800 10000 settle 0ms
