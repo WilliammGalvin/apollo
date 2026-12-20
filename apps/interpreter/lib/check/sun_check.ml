@@ -3,6 +3,29 @@ open Ast
 
 type range = Ast.range
 
+type capability = {
+  id : string;
+  args : (int * int) list;
+  settle_ms : int;
+}
+
+type driver_info = {
+  name : string;
+  endpoint_kind : string;
+  default_port : int option;
+  capabilities : capability list;
+}
+
+type device_info = {
+  name : string;
+  driver : string;
+  address : string option;
+  port : int option;
+  settle_ms : int;
+}
+
+type context = { drivers : driver_info list; devices : device_info list }
+
 type diagnostic = {
   range : range;
   message : string;

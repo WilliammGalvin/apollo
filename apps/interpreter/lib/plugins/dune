@@ -1,0 +1,3 @@
+(library
+ (name sun_plugins)
+ (libraries sun_parser sun_lexer sun_check unix))

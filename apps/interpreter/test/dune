@@ -18,3 +18,7 @@
  (name test_apollo)
  (libraries apollo))
 
+(test
+ (name test_sun_plugins)
+ (libraries sun_plugins))
+
