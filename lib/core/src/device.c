@@ -1,0 +1,70 @@
+#include "registry_internal.h"
+#include <stdlib.h>
+#include <string.h>
+
+struct apollo_device {
+  const apollo_plugin_descriptor_t *driver;
+  apollo_connector_t *connector;
+  int settle_ms;
+};
+
+apollo_device_t *apollo_device_open(apollo_registry_t *r, const char *driver,
+                                    const char *address, int port, int settle_ms,
+                                    apollo_status_t *status) {
+  const apollo_plugin_descriptor_t *d =
+      driver ? apollo_registry_find_driver(r, driver) : NULL;
+  if (!d) {
+    if (status) *status = APOLLO_ERR_UNSUPPORTED;
+    return NULL;
+  }
+  int use_port = port == 0 ? d->default_port : port;
+  apollo_connector_t *c = d->create(address ? address : "", use_port);
+  if (!c) {
+    if (status) *status = APOLLO_ERR_INVALID_PLUGIN;
+    return NULL;
+  }
+  apollo_device_t *dev = calloc(1, sizeof(*dev));
+  dev->driver = d;
+  dev->connector = c;
+  dev->settle_ms = settle_ms;
+  if (status) *status = APOLLO_OK;
+  return dev;
+}
+
+apollo_status_t apollo_device_invoke(apollo_device_t *d, const char *capability,
+                                     const apollo_value_t *args, int argc) {
+  if (!d || !capability) return APOLLO_ERR_INVALID_ARG;
+  const apollo_capability_t *cap = NULL;
+  for (size_t i = 0; i < d->driver->capability_count; i++)
+    if (strcmp(d->driver->capabilities[i].id, capability) == 0)
+      cap = &d->driver->capabilities[i];
+  if (!cap) return APOLLO_ERR_UNSUPPORTED;
+  if (argc != cap->arg_count) return APOLLO_ERR_INVALID_ARG;
+  for (int i = 0; i < argc; i++)
+    if (args[i].integer < cap->args[i].min || args[i].integer > cap->args[i].max)
+      return APOLLO_ERR_INVALID_ARG;
+  char cmd[512];
+  if (cap->build(d->connector->ctx, args, argc, cmd, sizeof cmd) < 0)
+    return APOLLO_ERR_SEND;
+  char response[4096];
+  int ret = d->connector->send_command(d->connector->ctx, cmd, response,
+                                       sizeof response);
+  if (ret < 0) return (apollo_status_t)ret;
+  return APOLLO_OK;
+}
+
+apollo_status_t apollo_device_discover(apollo_registry_t *r, const char *driver,
+                                       apollo_discovery_sink sink, void *user) {
+  const apollo_plugin_descriptor_t *d =
+      driver ? apollo_registry_find_driver(r, driver) : NULL;
+  if (!d) return APOLLO_ERR_UNSUPPORTED;
+  if (!d->discover) return APOLLO_ERR_UNSUPPORTED;
+  return d->discover(sink, user) < 0 ? APOLLO_ERR_SEND : APOLLO_OK;
+}
+
+void apollo_device_close(apollo_device_t *d) {
+  if (!d) return;
+  if (d->connector && d->connector->destroy) d->connector->destroy(d->connector->ctx);
+  free(d->connector);
+  free(d);
+}
