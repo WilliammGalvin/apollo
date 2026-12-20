@@ -123,6 +123,31 @@ let () =
     }
   in
   check "valid program has no errors" (Sun_check.check_program test_ctx valid = []);
+  (* parallel: branches see the same declarations; errors inside a
+     branch are reported, and same-device branches are legal *)
+  check "valid parallel program has no errors"
+    (Sun_check.check_program test_ctx
+       (base_prog
+          [
+            Parallel
+              ( [ DeviceOn (tgt "A");
+                Loop (Some (2, r 6 10), [ DeviceOff (tgt "A") ], r 6 4) ],
+                r 5 2 );
+          ])
+     = []);
+  check "unknown device inside parallel branch is an error"
+    (has_error
+       (base_prog
+          [ Parallel ([ DeviceOn (tgt "nope") ], r 5 2) ])
+       "unknown device or group 'nope'");
+  check "out-of-range arg inside parallel branch is an error"
+    (has_error
+       (base_prog
+          [
+            Parallel
+              ([ DeviceBrightness (tgt "A", (101, r 6 20)) ], r 5 2);
+          ])
+       "out of range");
   (* unknown colour is an error *)
   check "unknown colour is an error"
     (has_error

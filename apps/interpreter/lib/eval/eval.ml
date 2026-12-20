@@ -139,6 +139,7 @@ let rec eval_expr env = function
       apply_to_target env t (fun bulb -> Apollo.hsv bulb h s v)
   | DeviceTemp (t, (temp, _)) ->
       apply_to_target env t (fun bulb -> Apollo.color_temp bulb temp)
+  | Parallel _ -> failwith "parallel: not yet implemented (scheduler eval follows)"
   | Loop (count, body, _) ->
       (match count with
       | Some (n, _) ->

@@ -283,6 +283,10 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
             err range (Printf.sprintf "loop count %d is negative" n)
         | _ -> ());
         check_block body
+    | Ast.Parallel (branches, _range) ->
+        (* all branches see the same declarations; [loop inf] inside a
+           branch is documented semantics, not rejected *)
+        List.iter check_expr branches
   in
   check_block prog.main;
   List.rev !diags

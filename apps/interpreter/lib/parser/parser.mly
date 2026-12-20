@@ -8,7 +8,7 @@
 %}
 
 %token AT DEVICE COLOR GROUP LBRACKET RBRACKET COMMA COLON EQ
-%token START LOOP INF RGB LOG WAIT ON OFF
+%token START LOOP PARALLEL INF RGB LOG WAIT ON OFF
 %token BRIGHTNESS HSV TEMP
 %token USING ADDRESS ID PORT SETTLE
 %token <string> IDENT STRING
@@ -124,6 +124,8 @@ stmt:
   | WAIT d = DURATION { Wait (d, range_of_positions $startpos(d) $endpos(d)) }
   | kw = LOOP count = loop_count COLON NEWLINE INDENT body = block DEDENT
       { Loop (count, body, range_of_positions $startpos(kw) $endpos(count)) }
+  | kw = PARALLEL COLON NEWLINE INDENT body = block DEDENT
+      { Parallel (body, range_of_positions $startpos(kw) $endpos(kw)) }
   | name = IDENT ON { DeviceOn { name; range = range_of_positions $startpos(name) $endpos(name) } }
   | name = IDENT OFF { DeviceOff { name; range = range_of_positions $startpos(name) $endpos(name) } }
   | name = IDENT BRIGHTNESS v = INT { DeviceBrightness ({ name; range = range_of_positions $startpos(name) $endpos(name) }, (v, range_of_positions $startpos(v) $endpos(v))) }

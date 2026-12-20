@@ -13,6 +13,7 @@ let keyword_or_ident word =
   | "group" -> Parser.GROUP
   | "start" -> Parser.START
   | "loop" -> Parser.LOOP
+  | "parallel" -> Parser.PARALLEL
   | "inf" -> Parser.INF
   | "rgb" -> Parser.RGB
   | "log" -> Parser.LOG

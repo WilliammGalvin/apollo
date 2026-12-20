@@ -103,6 +103,8 @@ type expr =
   | DeviceTemp of target * (int * range)
   | Loop of (int * range) option * block * range
     (* [None] = [loop inf:]; range covers the loop header *)
+  | Parallel of expr list * range
+    (* each top-level expr is a branch; range covers the header *)
 [@@deriving show]
 
 and block = expr list [@@deriving show]

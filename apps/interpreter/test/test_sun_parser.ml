@@ -105,6 +105,34 @@ let () =
         | _ -> false)
   | None -> ());
 
+  (* parallel block: each top-level statement is a branch *)
+  (match
+     parse_ok "parallel parses"
+       (device_a ^ device_b
+       ^ "start:\n  parallel:\n    A on\n    B off\n")
+   with
+  | Some prog ->
+      check "parallel branches shape"
+        (match prog.main with
+        | [ Parallel ([ DeviceOn ta; DeviceOff tb ], _) ] ->
+            ta.name = "A" && tb.name = "B"
+        | _ -> false);
+      check "parallel program passes checker"
+        (Sun_check.check_program check_ctx prog = [])
+  | None -> ());
+  parse_err "parallel body must be non-empty"
+    (device_a ^ "start:\n  parallel:\n  A on\n");
+  (* loop inf inside a branch parses and is not rejected by the checker *)
+  (match
+     parse_ok "loop inf inside parallel"
+       (device_a
+       ^ "start:\n  parallel:\n    loop inf:\n      A on\n    A off\n")
+   with
+  | Some prog ->
+      check "loop inf in branch accepted by checker"
+        (Sun_check.check_program check_ctx prog = [])
+  | None -> ());
+
   (* finite loop followed by a dedented statement (indent separator) *)
   (match
      parse_ok "loop 3 then dedented stmt"
