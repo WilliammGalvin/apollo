@@ -1,2 +1,13 @@
-add_library(apollo_core SHARED src/light.c src/registry.c)
+add_library(apollo_core SHARED src/registry.c src/loader.c)
+set_target_properties(apollo_core PROPERTIES OUTPUT_NAME apollo)
 target_include_directories(apollo_core PUBLIC include)
+target_link_libraries(apollo_core PRIVATE ${CMAKE_DL_LIBS})
+
+if(APOLLO_BUILD_TESTS)
+  add_subdirectory(test/fixtures)
+  add_executable(apollo_core_tests test/test_main.c)
+  target_include_directories(apollo_core_tests PRIVATE include)
+  target_link_libraries(apollo_core_tests PRIVATE apollo_core ${CMAKE_DL_LIBS})
+  add_test(NAME apollo_core_tests COMMAND apollo_core_tests
+           WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+endif()
