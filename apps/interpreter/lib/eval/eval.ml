@@ -32,23 +32,64 @@ let create_env () =
     groups = Hashtbl.create 16;
   }
 
-let init_device env (dev : device) =
-  let bulb =
-    match dev.ref_ with
-    | Inline { driver; address; port } -> (
+(** Resolve a program device declaration to an effective
+    [Sun_check.device_info] using [ctx]: registered form takes the
+    registry entry; inline form synthesizes one. Port precedence:
+    explicit inline/registry port > manifest default port. *)
+let resolve_device (ctx : Sun_check.context) (dev : device) :
+    Sun_check.device_info =
+  let with_default_port (info : Sun_check.device_info) =
+    match info.port with
+    | Some _ -> info
+    | None -> (
         match
-          Apollo.open_device env.registry ~driver ~address ~port
-            ~settle_ms:(Option.value ~default:0 dev.settle_ms)
+          List.find_opt
+            (fun (di : Sun_check.driver_info) ->
+              String.equal di.name info.driver)
+            ctx.drivers
         with
-        | Ok bulb -> bulb
-        | Error msg ->
-            failwith (Printf.sprintf "device %s: %s" dev.name msg))
-    | Registered _ ->
-        failwith
-          (Printf.sprintf
-             "device %s: registered devices require a registry context \
-              (use 'apollo run')"
-             dev.name)
+        | Some di -> { info with port = di.default_port }
+        | None -> info)
+  in
+  match dev.ref_ with
+  | Registered n -> (
+      match
+        List.find_opt
+          (fun (di : Sun_check.device_info) -> String.equal di.name n)
+          ctx.devices
+      with
+      | Some info -> with_default_port info
+      | None ->
+          failwith
+            (Printf.sprintf "device %s: unknown registered device '%s'" dev.name n))
+  | Inline { driver; address; port } -> (
+      match
+        List.find_opt
+          (fun (di : Sun_check.driver_info) -> String.equal di.name driver)
+          ctx.drivers
+      with
+      | None ->
+          failwith (Printf.sprintf "device %s: unknown driver '%s'" dev.name driver)
+      | Some _di ->
+          with_default_port
+            {
+              Sun_check.name = dev.name;
+              driver;
+              address;
+              port;
+              settle_ms = Option.value ~default:0 dev.settle_ms;
+            })
+
+let init_device env ctx (dev : device) =
+  let info = resolve_device ctx dev in
+  let bulb =
+    match
+      Apollo.open_device env.registry ~driver:info.driver
+        ~address:info.address ~port:info.port ~settle_ms:info.settle_ms
+    with
+    | Ok bulb -> bulb
+    | Error msg ->
+        failwith (Printf.sprintf "device %s: %s" dev.name msg)
   in
   Hashtbl.add env.devices dev.name bulb
 
@@ -111,9 +152,9 @@ let rec eval_expr env = function
           in
           forever ())
 
-let eval_program (prog : program) =
+let eval_program (ctx : Sun_check.context) (prog : program) =
   let env = create_env () in
-  List.iter (init_device env) prog.devices;
+  List.iter (init_device env ctx) prog.devices;
   List.iter
     (fun (c : colour) -> Hashtbl.add env.colours c.name (c.r, c.g, c.b))
     prog.colours;

@@ -133,7 +133,7 @@ let run_scene file =
             d.range.start_col d.message)
         diags;
       exit 1);
-  try Sun_eval.Eval.eval_program program with
+  try Sun_eval.Eval.eval_program ctx program with
   | Failure msg ->
       Printf.eprintf "%s\n%!" msg;
       exit 1
