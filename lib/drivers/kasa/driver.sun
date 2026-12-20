@@ -1,0 +1,10 @@
+@driver kasa
+@plugin "libapollo_kasa.so"
+@abi 1
+@endpoint tcp-host
+@default-port 9999
+@threading per-device
+@capability power 0 1 settle 0ms
+@capability brightness 0 100 settle 0ms
+@capability hsv 0 360 0 100 0 100 settle 0ms
+@capability color_temp 1800 10000 settle 0ms

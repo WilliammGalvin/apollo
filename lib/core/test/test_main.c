@@ -61,6 +61,13 @@ int main(void) {
     apollo_registry_free(r2);
   }
   {
+    apollo_registry_t *r3 = apollo_registry_new();
+    assert(apollo_registry_load_plugin(r3, "build/lib/drivers/kasa/libapollo_kasa.so") == APOLLO_OK);
+    const apollo_plugin_descriptor_t *k = apollo_registry_find_driver(r3, "kasa");
+    assert(k && k->default_port == 9999);
+    apollo_registry_free(r3);
+  }
+  {
     char buf[4]; apollo_buf_t b; apollo_buf_init(&b, buf, sizeof buf);
     assert(apollo_buf_puts(&b, "toolong") < 0);
     assert(buf[sizeof buf - 1] == '\0');

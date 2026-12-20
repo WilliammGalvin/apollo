@@ -10,4 +10,4 @@ endif()
 add_subdirectory(lib/core)
 add_subdirectory(lib/drivers/debug)
 add_subdirectory(tools)
-# kasa is added back when it migrates to the descriptor ABI (Task 7).
+add_subdirectory(lib/drivers/kasa)

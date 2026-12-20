@@ -1,5 +1,2 @@
 #pragma once
-
-#include "apollo/light.h"
-
-apollo_connector_t *kasa_connector_new(void);
+#include "apollo/driver.h"
