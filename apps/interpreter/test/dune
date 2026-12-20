@@ -26,3 +26,7 @@
  (name test_apollo_cli)
  (libraries unix))
 
+(test
+ (name test_sun_devices)
+ (libraries sun_devices sun_check unix))
+
