@@ -6,7 +6,7 @@ lives in `docs/superpowers/plans/2026-12-18-apollo-overhaul.md`.
 
 ## Layered architecture
 
-Layers are strict: **drivers → C interface → OCaml/TypeScript APIs → apps**.
+Layers are strict: **drivers → C interface → OCaml API → apps**.
 Apps must not duplicate FFI, endpoint, or driver logic.
 
 | Layer | Location | Responsibility |
@@ -14,9 +14,7 @@ Apps must not duplicate FFI, endpoint, or driver logic.
 | C core | `lib/core` | `apollo_light_t`, connector vtable, status enum, registry. The contract between hardware drivers and all callers; signatures preserved. |
 | Drivers | `lib/drivers/{kasa,debug}` | Self-registering connector implementations (`kasa_connector_new`, `debug_connector_new`). New hardware = new driver here; core and callers unchanged. See `lib/drivers/README.md`. |
 | OCaml API | `lib/ocaml` (module `Apollo`) | Wraps `libapollo.so` via ctypes/dlopen; status→error translation. Apps never touch ctypes. |
-| Go server | `apps/server` | HTTP front-end over the same C API; `:8080`, default device `lighta`. |
-| TypeScript API | `lib/typescript` (package `@apollo/typescript`) | Browser-safe HTTP client (`createApolloClient`) over the Go server — browsers cannot call `libapollo.so` directly. |
-| Apps | `apps/interpreter` (Sun scene runner), `apps/dashboard` (React+Vite), `apps/lsp` (`sun-lsp`) | Consume the APIs above; share one OCaml Sun frontend (lexer, parser, AST with ranges, semantic checker — `Sun_check`). |
+| Apps | `apps/interpreter` (Sun scene runner), `apps/lsp` (`sun-lsp`) | Consume the APIs above; share one OCaml Sun frontend (lexer, parser, AST with ranges, semantic checker — `Sun_check`). |
 | Editors | `editors/{vscode,nvim}` | Highlighting/LSP client support mirroring `docs/sun-language.md`. |
 
 ## Directory map
@@ -25,15 +23,9 @@ Apps must not duplicate FFI, endpoint, or driver logic.
 - `lib/drivers/kasa` — TP-Link Kasa driver (legacy port 9999 behaviour only).
 - `lib/drivers/debug` — debug driver that prints commands instead of sending them.
 - `lib/ocaml` — reusable OCaml API (`Apollo` module) over `libapollo.so`.
-- `apps/server` — Go HTTP server (`/api/on`, `/api/off`, `/api/brightness`,
-  `/api/hsv`, `/api/temp`).
 - `apps/interpreter` — OCaml Sun interpreter (CLI `sun <file.sun>`; finite
   debug examples under `apps/interpreter/examples/`).
 - `apps/lsp` — `sun-lsp` language server (stdio JSON-RPC).
-- `lib/typescript` — `@apollo/typescript` HTTP client library
-  (`createApolloClient`, `ApolloError`).
-- `apps/dashboard` — React+Vite dashboard consuming `@apollo/typescript`
-  (replaces the deleted Next.js `web/` app).
 - `editors/{vscode,nvim}` — Sun highlighting and LSP clients.
 - `apps/docs` — Docusaurus documentation site (`@apollo/docs`); the site
   config, theme, and homepage live here, while the pages themselves live in
@@ -55,31 +47,31 @@ amendment first.
 ## Build / run commands
 
 Prerequisites (keep in sync with `README.md`): CMake 3.20+, a C compiler
-toolchain, Go 1.22+, OCaml with `dune` and `menhir` (put the opam switch on
+toolchain, OCaml with `dune` and `menhir` (put the opam switch on
 `PATH`, e.g. `eval $(opam env --switch=apollo)`), Node.js 20+ and npm.
 
 ```bash
 make build    # CMake C libraries + dune build (interpreter + sun-lsp)
-make test     # build + `dune test` + Go tests + TypeScript client tests
+make test     # build + `dune test`
 make run      # run the finite debug-driver Sun example (never loop inf:)
-make server   # Go HTTP API on :8080 (default device: lighta)
 make clean    # remove build/ and clean interpreter artifacts
 ```
 
 The dune project root is the repo root (`dune-project`); `npm install` at the
-repo root installs the `@apollo/typescript`, `@apollo/dashboard`, and
-`@apollo/docs` workspaces.
+repo root installs the `@apollo/docs` workspace (the only npm workspace
+since the driver-platform repo simplification).
 
 ## Recorded decisions
 
-- **Q12 (npm integration, Task 9):** root npm **workspaces** (`package.json`
-  `workspaces: ["apps/dashboard", "lib/typescript"]`), not `file:` deps. The
-  library package is `@apollo/typescript`; the dashboard is
-  `@apollo/dashboard`. Run `npm install` at the repo root; then
-  `npm test -w @apollo/typescript` and `npm run build -w @apollo/dashboard`
-  (the dashboard build/dev scripts build the library first).
-- **Q13 (dashboard API URL, Task 9):** `VITE_APOLLO_API_URL` when set,
-  otherwise `http://localhost:8080/api`.
+- **Q12/Q13/Q15 — superseded (driver-platform design,
+  2026-12-20):** the Go server, dashboard, and TypeScript client were
+  removed in repo simplification plan 1
+  (`docs/superpowers/plans/2026-12-20-repo-simplification.md`). npm
+  workspaces now cover `@apollo/docs` only; there is no dashboard API
+  URL and no HTTP status contract. The original Q12 (root workspaces,
+  `@apollo/<name>` packages), Q13 (`VITE_APOLLO_API_URL`), and Q15
+  (HTTP `400`/`404`/`502`) texts remain in the Sun spec, annotated
+  superseded.
 - **Documentation site (Docusaurus plan, Tasks 1–4; amended 2026-12-19):**
   the site lives at `apps/docs` as the root npm workspace `@apollo/docs`
   (placement D1, following the Q12 workspace pattern — not a top-level
@@ -92,17 +84,15 @@ repo root installs the `@apollo/typescript`, `@apollo/dashboard`, and
   that old URL forwards to `/docs/sun-language`. The spec file stays at
   `docs/sun-language.md` and remains canonical — it is edited in place,
   never forked into `apps/docs`.
-  React-peer outcome (Task 1): `@docusaurus/core`/`@docusaurus/preset-classic`
-  3.10.2 resolved cleanly at the root install against the dashboard's React 19
-  (`react`/`react-dom` `^19.2.3`, peers `^18||^19`), so the separate-lockfile
-  fallback was not taken. The optional `make docs` target is chosen and runs
+  React-peer outcome (Task 1, historical — the dashboard's React 19 is
+  gone): `@docusaurus/core`/`@docusaurus/preset-classic` 3.10.2 resolved
+  cleanly at the root install, so the separate-lockfile fallback was
+  not taken. The optional `make docs` target is chosen and runs
   `npm run build -w @apollo/docs`; the docs build is deliberately not added to
   `make test`.
 - **Release `1.0.0-beta.1`:** all packages versioned `1.0.0-beta.1` (VS Code
-  extension `1.0.0`). CI exists at `.github/workflows/ci.yml`. The Go module
-  path was reconciled to `github.com/williammgalvin/apollo/apps/server`
-  (the Q12 module-path item below is closed). Release-artifact checklist
-  lives in `CHANGELOG.md`.
+  extension `1.0.0`). CI exists at `.github/workflows/ci.yml`.
+  Release-artifact checklist lives in `CHANGELOG.md`.
 
 ## Testing rules
 
@@ -111,11 +101,8 @@ repo root installs the `@apollo/typescript`, `@apollo/dashboard`, and
 - Never run `loop inf:` examples in automated tests.
 - A Sun program with an unknown colour/device or an out-of-range literal must
   fail in the shared checker before any device is contacted.
-- HTTP callers passing missing/garbage numeric params must receive `400`,
-  never a command with value 0 (enforced since Task 7; `502` on native
-  failure, `404` on unknown device).
 - `make build` must stay green at every stage boundary once the OCaml
-  toolchain is present; do not mark a stage done on C/Go-only evidence.
+  toolchain is present; do not mark a stage done on C-only evidence.
 
 ## Decisions Q1–Q15 (settled 2026-12-19)
 
@@ -127,8 +114,8 @@ Q5 string escapes `\"` `\\` `\n` `\t` `\r`, single-line strings; Q6 no
 `main:` alias; Q7 reject duration/integer overflow, no fixed cap; Q8
 group aborts on first failing member; Q9 static known-driver set; Q10
 literal declarations only in v1; Q11 `sun <file.sun>`, no `--check` in
-v1; Q15 HTTP `400`/`404`/`502`. Changing any of these is a spec
-amendment — ask first.
+v1; Q12/Q13/Q15 superseded 2026-12-20 (see the Sun spec). Changing
+any of these is a spec amendment — ask first.
 
 ## Metadata debt
 

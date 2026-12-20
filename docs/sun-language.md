@@ -235,9 +235,17 @@ so the language, the tools, and this reference stay in step.
   external configuration would be a post-v1 change.
 - **Q11** CLI: `sun <file.sun>`; no `--check` mode in v1.
 - **Q12** npm: root workspaces, `@apollo/<name>` packages.
+  *Superseded (2026-12-20): the dashboard and TypeScript client were
+  removed; npm workspaces now cover `@apollo/docs` only. See
+  `docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.*
 - **Q13** Dashboard API URL: `VITE_APOLLO_API_URL`, else
   `http://localhost:8080/api`.
+  *Superseded (2026-12-20): the dashboard was removed; there is no
+  dashboard API URL. See the driver-platform design doc.*
 - **Q14** License holder: William Galvin (2026), MIT.
 - **Q15** HTTP validation: `400` on missing, non-integer, or
   out-of-range numeric params; `404` on unknown device; `502` on
   native device-command failure.
+  *Superseded (2026-12-20): the HTTP server was removed, so the HTTP
+  status contract no longer applies. See the driver-platform design
+  doc.*

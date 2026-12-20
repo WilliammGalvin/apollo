@@ -7,6 +7,14 @@ VS Code extension, which uses numeric `1.0.0`.
 
 ## Unreleased
 
+### Removed
+
+- Go HTTP server (`apps/server`), React dashboard (`apps/dashboard`),
+  and TypeScript client (`lib/typescript`), with their Makefile, CI,
+  and npm wiring (`make server`, Go/TypeScript test steps, root
+  `vercel.json`). Decisions Q12/Q13/Q15 are superseded; see
+  `docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.
+
 ### Changed
 
 - Documentation site: the authored pages and the Sun spec now live in one

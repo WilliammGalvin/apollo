@@ -6,7 +6,7 @@ slug: /quickstart
 
 # Quickstart
 
-Build Apollo, run the example scene, and start the server and dashboard.
+Build Apollo and run the example scene.
 Everything below uses the debug driver, which prints commands instead of
 sending them, so you need no bulb for any of it.
 
@@ -14,7 +14,6 @@ sending them, so you need no bulb for any of it.
 
 - CMake 3.20+
 - A C compiler toolchain
-- Go 1.22+
 - OCaml with `dune` and `menhir`. Put your opam switch on `PATH`, for
   example: `eval $(opam env --switch=apollo)`
 - Node.js 20+ and npm
@@ -42,7 +41,7 @@ and `sun-lsp` with `dune`.
 make test
 ```
 
-This rebuilds, then runs the OCaml, Go, and TypeScript test suites. The
+This rebuilds, then runs the OCaml test suite. The
 tests use the debug driver and near-zero waits, so they need no bulb
 either.
 
@@ -81,32 +80,5 @@ have been sent.
 > `make run` only runs the finite example. A scene with
 > `loop inf:` runs until you interrupt it, so run those by hand and
 > never in automated tests.
-
-## Start the HTTP server
-
-```bash title="Terminal"
-APOLLO_SERVER_DRIVER=debug make server
-```
-
-The server listens on `:8080` and starts with a light named `lighta`.
-The variable above selects the debug driver, so this also needs no
-bulb. Running plain `make server` selects the Kasa driver for `lighta`
-instead, for use with a real bulb. Endpoint details are on the
-[APIs](./apis.md) page.
-
-## Start the dashboard
-
-With the server running, open a second terminal:
-
-```bash title="Terminal"
-npm run dev -w @apollo/dashboard
-```
-
-The dashboard expects the API at `http://localhost:8080/api`. To point
-it elsewhere, set `VITE_APOLLO_API_URL`:
-
-```bash title="Terminal"
-VITE_APOLLO_API_URL=http://localhost:8080/api npm run dev -w @apollo/dashboard
-```
 
 Next, [write your own Sun scene](./sun-examples.md).

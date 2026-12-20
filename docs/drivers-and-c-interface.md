@@ -12,11 +12,13 @@ specific bulbs. Above it, APIs speak to programs. The C core in the
 middle never changes when you add either one.
 
 That split is what lets you build your own API on Apollo. This page
-explains the driver system and the C interface, then shows the two APIs
-Apollo already ships on top of them: the OCaml API the Sun interpreter
-uses, and the Go API the TypeScript client and dashboard use.
+explains the driver system and the C interface, then shows the API
+Apollo ships on top of them: the OCaml API the Sun interpreter uses.
+(A Go HTTP server and a TypeScript client once sat here too; they were
+removed in the driver-platform repo simplification — see
+`docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.)
 
-**drivers → C interface → OCaml and TypeScript APIs → apps**
+**drivers → C interface → OCaml API → apps**
 
 Adding a new kind of bulb means writing a driver. Adding a new way to
 drive bulbs (a CLI, a Python library, another HTTP service) means
@@ -77,9 +79,8 @@ fit its own surface.
 | `apollo_light_color_temp(light, temp)` | Set color temperature |
 
 Ranges are checked by the layer above the core, not in these headers:
-the Sun checker for scripts, the Go server and TypeScript client for
-HTTP. If you build your own API, enforce the same ranges before you
-call. They are listed in the
+the Sun checker for scripts. If you build your own API, enforce the
+same ranges before you call. They are listed in the
 [Sun language reference](./sun-language.md#validation-ranges) and on
 the [APIs](./apis.md) page.
 
@@ -115,8 +116,8 @@ __attribute__((constructor)) static void register_driver(void) {
 
 The aggregate `apollo` library links every driver in, which is what
 pulls that registration into your process. Names are public contract:
-Sun `@device` declarations and server configuration refer to drivers
-by name, so never rename an existing one.
+Sun `@device` declarations refer to drivers by name, so never rename
+an existing one.
 
 Apollo ships two drivers:
 
@@ -135,8 +136,8 @@ is in the
 
 ## Build your own API on top
 
-Any language that can call C can sit where the OCaml and Go APIs sit.
-The shape is the same everywhere:
+Any language that can call C can sit where the OCaml API sits. The
+shape is the same everywhere:
 
 1. **Link the aggregate library.** Link `libapollo` (the `apollo`
    target) plus the drivers you want registered, such as Kasa or
@@ -147,16 +148,15 @@ The shape is the same everywhere:
 3. **Initialize a light.** Call `apollo_light_init` with the host,
    port, and connector.
 4. **Call the five commands.** Translate each `apollo_status_t` into
-   your API's errors: an exception, a result value, an HTTP status.
+   your API's errors: an exception or a result value.
 5. **Validate in your layer.** Check ranges before calling the core,
-   the way the Sun checker, the Go server, and the TypeScript client
-   do.
+   the way the Sun checker does.
 
 Verify with the debug driver first. It prints every command, so you
 can confirm your API builds the right calls with no bulb attached.
 Point the same code at `"kasa"` when you are ready for real hardware.
 
-## The two APIs Apollo ships
+## The API Apollo ships
 
 **OCaml API (`lib/ocaml`), for the interpreter.** This is the surface
 Sun scripts run on. The library owns the `dlopen` of `libapollo.so`
@@ -166,13 +166,5 @@ FFI directly. Its calls mirror the C functions:
 `create_connector`, `init`, `on`, `off`, `brightness`, `hsv`, and
 `color_temp`.
 
-**Go server (`apps/server`), for the dashboard.** The server calls the
-same C functions through cgo and puts them behind HTTP on `:8080`.
-That is the API the TypeScript client wraps, because browsers cannot
-load a shared library. This layer owns HTTP validation and status
-mapping: `400` for a bad value, `404` for an unknown device, `502`
-when the device command fails. The endpoint list is on the
-[APIs](./apis.md) page.
-
-Neither API is special. They are two callers of the same interface,
-which is the point: yours would be a third.
+The OCaml API is not special. It is one caller of the interface,
+which is the point: yours would be another.

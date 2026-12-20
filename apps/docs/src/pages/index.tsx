@@ -18,8 +18,8 @@ const entries = [
   {
     title: "APIs",
     to: "/docs/apis",
-    text: "Five HTTP endpoints and the TypeScript client.",
-    go: "See the endpoints",
+    text: "The OCaml API over the C core.",
+    go: "See the API",
   },
 ];
 
@@ -57,7 +57,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Apollo"
-      description="Control smart lights with Sun scripts, an HTTP API, and a dashboard"
+      description="Control smart lights with Sun scripts"
     >
       <main className="apollo-home">
         <section
