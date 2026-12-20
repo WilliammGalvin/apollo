@@ -109,7 +109,7 @@ let upward_lib_drivers () =
   in
   search 8 (Sys.getcwd ())
 
-let default_plugin_dirs () =
+let plugin_dirs () =
   let from_env =
     match Sys.getenv_opt "APOLLO_PLUGIN_PATH" with
     | None -> []
@@ -131,9 +131,35 @@ let default_plugin_dirs () =
     if Filename.is_relative dir then Filename.concat (Sys.getcwd ()) dir
     else dir
   in
-  let share = Filename.concat exe_dir "../share/apollo/plugins" in
+  let share =
+    match Sys.getenv_opt "APOLLO_PREFIX" with
+    | Some prefix when prefix <> "" ->
+        Filename.concat prefix "share/apollo/plugins"
+    | _ -> Filename.concat exe_dir "../share/apollo/plugins"
+  in
   let dev = match upward_lib_drivers () with Some d -> [ d ] | None -> [] in
   from_env @ [ xdg; "plugins"; share ] @ dev
+
+let default_plugin_dirs = plugin_dirs
+
+let build_context ~drivers ~devices =
+  {
+    Sun_check.drivers = List.map (fun (p : plugin) -> p.info) drivers;
+    devices;
+  }
+
+let load_context_with_plugins () =
+  let plugins, disc_errs = discover (plugin_dirs ()) in
+  let registry = Sun_devices.load (Sun_devices.default_path ()) in
+  let ctx =
+    build_context ~drivers:plugins
+      ~devices:(Sun_devices.to_device_infos registry)
+  in
+  (ctx, plugins, disc_errs @ registry.errors)
+
+let load_context () =
+  let ctx, _plugins, errs = load_context_with_plugins () in
+  (ctx, errs)
 
 let json_escape s =
   let b = Buffer.create (String.length s + 8) in

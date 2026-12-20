@@ -25,7 +25,29 @@ val discover : string list -> plugin list * (string * string) list
 
 val to_context : plugin list -> Sun_check.context
 
+val plugin_dirs : unit -> string list
+(** Plugin search dirs in precedence order:
+    [APOLLO_PLUGIN_PATH] split on ':', then
+    [\$XDG_DATA_HOME/apollo/plugins] (fallback
+    [~/.local/share/apollo/plugins]), then [./plugins], then bundled
+    [<prefix>/share/apollo/plugins] ([APOLLO_PREFIX] override or
+    exe-relative). Empty entries dropped. Development-tree
+    [lib/drivers] appended last when found upward. *)
+
 val default_plugin_dirs : unit -> string list
+
+val build_context :
+  drivers:plugin list -> devices:Sun_check.device_info list -> Sun_check.context
+
+val load_context :
+  unit -> Sun_check.context * (string * string) list
+(** Shared CLI/LSP context: plugin discovery + device registry.
+    Returns the context plus collected discovery/registry errors
+    (partial context: invalid folders/devices are excluded, never
+    fatal wholesale). *)
+
+val load_context_with_plugins :
+  unit -> Sun_check.context * plugin list * (string * string) list
 
 val manifest_to_json : plugin_manifest -> string
 

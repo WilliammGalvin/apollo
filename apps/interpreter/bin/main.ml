@@ -59,26 +59,39 @@ let driver_matches_manifest (p : Sun_plugins.plugin)
   && String.equal d.d_threading (Sun_plugins.threading_to_string m.threading)
   && d.d_capabilities = manifest_caps
 
-let check_runtime_agreement plugins =
+(** Runtime re-validation (spec section 9): compare each loaded
+    descriptor against its manifest; mismatched plugins are dropped
+    from the context (previous [verify] results are never trusted).
+    A scene referencing a dropped driver then fails in the checker,
+    which runs before any device is contacted. *)
+let filter_runtime_mismatches ctx plugins =
   let registry = load_registry_for plugins in
+  let bad : string list ref = ref [] in
   List.iter
     (fun (p : Sun_plugins.plugin) ->
       match Apollo.driver_info registry p.info.name with
       | None ->
+          bad := p.info.name :: !bad;
           Printf.eprintf
-            "plugin '%s': descriptor not loadable at runtime (missing or \
-             invalid .so at %s)\n%!"
-            p.info.name p.plugin_path;
-          exit 1
+            "warning: plugin '%s': descriptor not loadable at runtime \
+             (missing or invalid .so at %s); driver excluded\n%!"
+            p.info.name p.plugin_path
       | Some d ->
           if not (driver_matches_manifest p d) then (
+            bad := p.info.name :: !bad;
             Printf.eprintf
-              "plugin '%s': descriptor disagrees with manifest %s; refusing \
-               to run\n%!"
-              p.info.name p.folder;
-            exit 1))
+              "warning: plugin '%s': descriptor disagrees with manifest \
+               %s; driver excluded\n%!"
+              p.info.name p.folder))
     plugins;
-  Apollo.registry_free registry
+  Apollo.registry_free registry;
+  {
+    ctx with
+    Sun_check.drivers =
+      List.filter
+        (fun (di : Sun_check.driver_info) -> not (List.mem di.name !bad))
+        ctx.drivers;
+  }
 
 let run_scene file =
   let src =
@@ -99,14 +112,13 @@ let run_scene file =
         Printf.eprintf "%s: %s\n%!" file msg;
         exit 1
   in
-  let plugins, errs = discover_all () in
+  let ctx0, plugins, errs = Sun_plugins.load_context_with_plugins () in
   List.iter
     (fun (folder, msg) ->
-      Printf.eprintf "warning: plugin folder %s: %s\n%!" folder msg)
+      Printf.eprintf "warning: %s: %s\n%!" folder msg)
     errs;
   (* runtime enforcement: descriptor must agree with manifest *)
-  check_runtime_agreement plugins;
-  let ctx = Sun_plugins.to_context plugins in
+  let ctx = filter_runtime_mismatches ctx0 plugins in
   (match Sun_check.check_program ctx program with
   | [] -> ()
   | diags ->

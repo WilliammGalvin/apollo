@@ -319,6 +319,43 @@ let () =
     (let s = section 21 None in
      contains s "\"result\":null");
 
+  (* --- Shared context: valid plugin checks clean despite a broken
+         sibling folder; using the broken driver errors naming it --- *)
+  let ptmp =
+    Filename.concat (Filename.temp_dir ()) "apollo-lsp-ctx-test"
+  in
+  let pfake = Filename.concat ptmp "fakeplug" in
+  let pbroken = Filename.concat ptmp "brokenplug" in
+  (try Unix.mkdir ptmp 0o755 with Unix.Unix_error _ -> ());
+  (try Unix.mkdir pfake 0o755 with Unix.Unix_error _ -> ());
+  (try Unix.mkdir pbroken 0o755 with Unix.Unix_error _ -> ());
+  Out_channel.with_open_text
+    (Filename.concat pfake "driver.sun")
+    (fun oc ->
+      Out_channel.output_string oc
+        "@driver fakeplug\n@plugin \"libapollo_fakeplug.so\"\n@abi 1\n\
+         @endpoint none\n@threading serial\n@capability power 0 1 settle 0ms\n");
+  Out_channel.with_open_text
+    (Filename.concat pbroken "driver.sun")
+    (fun oc -> Out_channel.output_string oc "@bogus x\n");
+  Unix.putenv "APOLLO_PLUGIN_PATH" ptmp;
+  let _code5, out5 =
+    run_transcript
+      [
+        request 1 "initialize" (obj []);
+        did_open "@device A using \"fakeplug\"\nstart:\n  A on\n";
+        did_change "@device A using \"brokenplug\"\nstart:\n  A on\n";
+        did_close;
+        request 3 "shutdown" Protocol.Null;
+        notification "exit" Protocol.Null;
+      ]
+  in
+  check "program using valid fakeplug checks clean despite broken folder"
+    (count_occurrences out5 "\"diagnostics\":[]" >= 1
+     && not (contains out5 "unknown driver 'fakeplug'"));
+  check "program using broken driver errors naming it"
+    (contains out5 "brokenplug");
+
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
     exit 1)
