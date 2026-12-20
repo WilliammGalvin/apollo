@@ -1,4 +1,5 @@
 #include "registry_internal.h"
+#include "device_internal.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -29,6 +30,23 @@ apollo_device_t *apollo_device_open(apollo_registry_t *r, const char *driver,
   dev->settle_ms = settle_ms;
   if (status) *status = APOLLO_OK;
   return dev;
+}
+
+const apollo_plugin_descriptor_t *apollo_device_driver(apollo_device_t *d) {
+  return d ? d->driver : NULL;
+}
+
+int apollo_device_settle_ms(apollo_device_t *d) {
+  return d ? d->settle_ms : 0;
+}
+
+const apollo_capability_t *apollo_device_find_capability(apollo_device_t *d,
+                                                        const char *capability) {
+  if (!d || !capability) return NULL;
+  for (size_t i = 0; i < d->driver->capability_count; i++)
+    if (strcmp(d->driver->capabilities[i].id, capability) == 0)
+      return &d->driver->capabilities[i];
+  return NULL;
 }
 
 apollo_status_t apollo_device_invoke(apollo_device_t *d, const char *capability,
