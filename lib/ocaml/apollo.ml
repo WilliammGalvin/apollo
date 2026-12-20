@@ -202,7 +202,8 @@ let invoke dev ~capability args =
   let n = List.length args in
   let arr = allocate_n value_t ~count:(max 1 n) in
   List.iteri
-    (fun i v -> setf (!@(arr +@ i)) _integer (Int32.of_int v))
+    (fun i v ->
+      set (arr +@ i) (setf (!@(arr +@ i)) _integer (Int32.of_int v)))
     args;
   check_status "apollo_device_invoke"
     (apollo_device_invoke_fn dev capability arr n)
