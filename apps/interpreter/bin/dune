@@ -1,4 +1,4 @@
 (executable
  (public_name apollo)
  (name main)
- (libraries sun_parser sun_lexer sun_check sun_eval sun_plugins menhirLib))
+ (libraries sun_parser sun_lexer sun_check sun_eval sun_plugins sun_devices menhirLib))

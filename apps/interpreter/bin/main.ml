@@ -6,7 +6,12 @@
 let usage () =
   Printf.eprintf
     "Usage:\n  apollo run <file.sun>\n  apollo plugins list [--json]\n  \
-     apollo plugins verify [--json] [name]\n%!";
+     apollo plugins verify [--json] [name]\n  \
+     apollo devices add NAME --driver D (--host H|--id I) [--port N] \
+     [--settle DURATION]\n  \
+     apollo devices list [--json]\n  \
+     apollo devices show NAME\n  \
+     apollo devices discover [--driver D] [--json]\n%!";
   exit 2
 
 let json_escape s =
@@ -352,6 +357,242 @@ let plugins_verify json name_filter =
   end;
   if not all_valid then exit 1
 
+(* --- devices subcommands --- *)
+
+let parse_duration_ms s =
+  let n = String.length s in
+  let digits_ok str =
+    str <> ""
+    && (let rec loop i = i >= String.length str || (str.[i] >= '0' && str.[i] <= '9' && loop (i + 1)) in
+        loop 0)
+  in
+  let num_prefix len =
+    let p = String.sub s 0 len in
+    if digits_ok p then int_of_string_opt p else None
+  in
+  if n > 2 && String.sub s (n - 2) 2 = "ms" then num_prefix (n - 2)
+  else if n > 1 && s.[n - 1] = 's' then
+    match num_prefix (n - 1) with
+    | Some v when v <= max_int / 1000 -> Some (v * 1000)
+    | _ -> None
+  else if n > 1 && s.[n - 1] = 'm' then
+    match num_prefix (n - 1) with
+    | Some v when v <= max_int / 60000 -> Some (v * 60000)
+    | _ -> None
+  else None
+
+let flag_value args flag =
+  let rec loop = function
+    | [] -> None
+    | a :: b :: tl when String.equal a flag -> Some b
+    | _ :: tl -> loop tl
+  in
+  loop args
+
+let has_flag args flag = List.exists (String.equal flag) args
+
+let devices_fail msg =
+  Printf.eprintf "apollo devices: %s\n%!" msg;
+  exit 1
+
+let load_registry_checked () =
+  let path = Sun_devices.default_path () in
+  let reg = Sun_devices.load path in
+  (match reg.errors with
+  | [] -> ()
+  | errs ->
+      List.iter
+        (fun (_p, m) -> Printf.eprintf "warning: %s: %s\n%!" path m)
+        errs);
+  (path, reg)
+
+let entry_address (e : Sun_devices.entry) =
+  match e.address with Some a -> Some a | None -> e.device_id
+
+let devices_add name rest =
+  let driver_s = flag_value rest "--driver" in
+  let host = flag_value rest "--host" in
+  let idv = flag_value rest "--id" in
+  let port_s = flag_value rest "--port" in
+  let settle_s = flag_value rest "--settle" in
+  let driver_name =
+    match driver_s with
+    | Some d -> d
+    | None -> devices_fail "add requires --driver D"
+  in
+  let port =
+    match port_s with
+    | None -> None
+    | Some v -> (
+        match int_of_string_opt v with
+        | Some p when p >= 1 && p <= 65535 -> Some p
+        | _ -> devices_fail (Printf.sprintf "invalid --port '%s'" v))
+  in
+  let settle_ms =
+    match settle_s with
+    | None -> 0
+    | Some v -> (
+        match parse_duration_ms v with
+        | Some ms -> ms
+        | None -> devices_fail (Printf.sprintf "invalid --settle '%s'" v))
+  in
+  (* validate driver exists and endpoint kind matches *)
+  let ctx, _errs = Sun_plugins.load_context () in
+  let info =
+    List.find_opt
+      (fun (di : Sun_check.driver_info) -> String.equal di.name driver_name)
+      ctx.drivers
+  in
+  let info =
+    match info with
+    | Some i -> i
+    | None ->
+        devices_fail
+          (Printf.sprintf "unknown driver '%s' (no discovered plugin)" driver_name)
+  in
+  let address, device_id =
+    match (host, idv, info.endpoint_kind) with
+    | Some h, None, "tcp-host" -> (Some h, None)
+    | None, Some i, "id" -> (None, Some i)
+    | None, None, "none" -> (None, None)
+    | Some _, Some _, _ ->
+        devices_fail "add takes --host or --id, not both"
+    | Some _, _, kind ->
+        devices_fail
+          (Printf.sprintf "--host is only for tcp-host drivers (driver '%s' is '%s')"
+             driver_name kind)
+    | None, Some _, kind ->
+        devices_fail
+          (Printf.sprintf "--id is only for id drivers (driver '%s' is '%s')"
+             driver_name kind)
+    | None, None, kind ->
+        devices_fail
+          (Printf.sprintf
+             "driver '%s' (endpoint kind '%s') requires an endpoint: \
+              use --host H or --id I"
+             driver_name kind)
+  in
+  let path, reg = load_registry_checked () in
+  if List.exists (fun (e : Sun_devices.entry) -> String.equal e.name name) reg.entries then
+    devices_fail (Printf.sprintf "device '%s' already exists in %s" name path);
+  let entry =
+    {
+      Registry_parser.name;
+      driver = driver_name;
+      address;
+      device_id;
+      port;
+      settle_ms;
+    }
+  in
+  (match Sun_devices.save_atomic path (reg.entries @ [ entry ]) with
+  | Ok () ->
+      Printf.printf "added %s (driver %s)\n%!" name driver_name
+  | Error msg -> devices_fail msg)
+
+let devices_list json =
+  let _path, reg = load_registry_checked () in
+  if json then begin
+    let items =
+      List.map
+        (fun (e : Sun_devices.entry) ->
+          let addr =
+            match entry_address e with
+            | Some a -> "\"" ^ json_escape a ^ "\""
+            | None -> "null"
+          in
+          let port =
+            match e.port with None -> "null" | Some p -> string_of_int p
+          in
+          Printf.sprintf
+            "{\"name\":\"%s\",\"driver\":\"%s\",\"address\":%s,\"port\":%s,\"settle_ms\":%d}"
+            (json_escape e.name) (json_escape e.driver) addr port e.settle_ms)
+        reg.entries
+    in
+    Printf.printf "[%s]\n%!" (String.concat "," items)
+  end else
+    List.iter
+      (fun (e : Sun_devices.entry) ->
+        let addr = Option.value ~default:"" (entry_address e) in
+        let port =
+          match e.port with
+          | Some p -> string_of_int p
+          | None -> "default"
+        in
+        Printf.printf "%s\t%s\t%s\t%s\tsettle %dms\n%!" e.name e.driver addr
+          port e.settle_ms)
+      reg.entries
+
+let devices_show name =
+  let _path, reg = load_registry_checked () in
+  match
+    List.find_opt (fun (e : Sun_devices.entry) -> String.equal e.name name) reg.entries
+  with
+  | None -> devices_fail (Printf.sprintf "unknown device '%s'" name)
+  | Some e ->
+      Printf.printf "name: %s\n%!" e.name;
+      Printf.printf "driver: %s\n%!" e.driver;
+      (match entry_address e with
+      | Some a -> Printf.printf "address: %s\n%!" a
+      | None -> ());
+      (match e.port with
+      | Some p -> Printf.printf "port: %d\n%!" p
+      | None -> ());
+      Printf.printf "settle_ms: %d\n%!" e.settle_ms
+
+let devices_discover driver_filter json =
+  let plugins, _errs = Sun_plugins.discover (Sun_plugins.plugin_dirs ()) in
+  let selected =
+    match driver_filter with
+    | None -> plugins
+    | Some wanted ->
+        List.filter
+          (fun (p : Sun_plugins.plugin) -> String.equal p.info.name wanted)
+          plugins
+  in
+  (match driver_filter with
+  | Some wanted
+    when not
+           (List.exists
+              (fun (p : Sun_plugins.plugin) -> String.equal p.info.name wanted)
+              plugins) ->
+      devices_fail (Printf.sprintf "unknown driver '%s'" wanted)
+  | _ -> ());
+  let registry = load_registry_for selected in
+  let items = ref [] in
+  let unsupported = ref [] in
+  List.iter
+    (fun (p : Sun_plugins.plugin) ->
+      match Apollo.discover registry p.info.name with
+      | Ok candidates ->
+          List.iter
+            (fun (c : Apollo.discovered) ->
+              if json then
+                items :=
+                  Printf.sprintf
+                    "{\"driver\":\"%s\",\"name\":\"%s\",\"address\":\"%s\",\"port\":%d}"
+                    (json_escape p.info.name) (json_escape c.dsc_name)
+                    (json_escape c.dsc_address) c.dsc_port
+                  :: !items
+              else
+                Printf.printf "%s %s %d\n%!" c.dsc_name c.dsc_address c.dsc_port)
+            candidates
+      | Error _ ->
+          unsupported := p.info.name :: !unsupported;
+          if json then
+            items :=
+              Printf.sprintf
+                "{\"driver\":\"%s\",\"error\":\"discovery not supported\"}"
+                (json_escape p.info.name)
+              :: !items
+          else
+            Printf.printf "%s: discovery not supported\n%!" p.info.name)
+    selected;
+  Apollo.registry_free registry;
+  ignore unsupported;
+  if json then
+    Printf.printf "[%s]\n%!" (String.concat "," (List.rev !items))
+
 let () =
   let args = Array.to_list Sys.argv in
   match args with
@@ -371,4 +612,14 @@ let () =
       | [] -> plugins_verify json None
       | [ name ] -> plugins_verify json (Some name)
       | _ -> usage ())
+  | _prog :: "devices" :: "add" :: name :: rest -> devices_add name rest
+  | _prog :: "devices" :: "list" :: rest ->
+      let json = has_flag rest "--json" in
+      let others =
+        List.filter (fun a -> not (String.equal "--json" a)) rest
+      in
+      if others <> [] then usage () else devices_list json
+  | _prog :: "devices" :: "show" :: [ name ] -> devices_show name
+  | _prog :: "devices" :: "discover" :: rest ->
+      devices_discover (flag_value rest "--driver") (has_flag rest "--json")
   | _ -> usage ()

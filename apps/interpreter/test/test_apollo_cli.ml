@@ -48,6 +48,15 @@ let run_cmd cmd =
   let status = Unix.close_process_in ic in
   (out, status)
 
+let contains_sub s sub =
+  let n = String.length sub and h = String.length s in
+  let rec loop i =
+    if i + n > h then false
+    else if String.sub s i n = sub then true
+    else loop (i + 1)
+  in
+  if n = 0 then true else loop 0
+
 let () =
   (match apollo_bin () with
   | None -> check "apollo binary exists (transition from sun)" false
@@ -99,6 +108,51 @@ let () =
                    && (String.sub vout i n = "fakeplug: ok" || loop (i + 1))
                  in
                  loop 0))));
+  (* --- devices add/list/show/discover (registry plan Task 5) --- *)
+  (match apollo_bin () with
+  | None -> check "apollo binary exists for devices tests" false
+  | Some bin -> (
+      let exit_ok status =
+        match status with Unix.WEXITED 0 -> true | _ -> false
+      in
+      let cfg =
+        Filename.concat (Filename.temp_dir ()) "apollo-cli-test-cfg"
+      in
+      (try Unix.mkdir cfg 0o755 with Unix.Unix_error _ -> ());
+      (match find_up "lib/drivers" with
+      | None -> check "lib/drivers found for devices tests" false
+      | Some drivers_dir ->
+          Unix.putenv "XDG_CONFIG_HOME" cfg;
+          Unix.putenv "APOLLO_PLUGIN_PATH" drivers_dir;
+          let run args =
+            run_cmd (Printf.sprintf "%s %s" bin args)
+          in
+          let out1, st1 =
+            run "devices add testdev --driver debug --host 127.0.0.1 --port 9999"
+          in
+          check "devices add succeeds"
+            (exit_ok st1 && contains_sub out1 "testdev");
+          let out2, _ = run "devices list" in
+          check "devices list shows added device"
+            (contains_sub out2 "testdev" && contains_sub out2 "debug");
+          let out3, _ = run "devices show testdev" in
+          check "devices show prints entry"
+            (contains_sub out3 "driver: debug");
+          let _out4, st4 =
+            run "devices add testdev --driver debug --host 127.0.0.1"
+          in
+          check "devices add duplicate name fails" (not (exit_ok st4));
+          let _out5, st5 =
+            run "devices add other --driver nosuchdriver --host 127.0.0.1"
+          in
+          check "devices add with unknown driver fails"
+            (not (exit_ok st5));
+          let out6, _ = run "devices discover --driver debug" in
+          check "discover on debug returns simulated-device"
+            (contains_sub out6 "simulated-device");
+          let out7, _ = run "devices discover --driver kasa" in
+          check "discover with NULL slot reports not supported"
+            (contains_sub out7 "discovery not supported"))));
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
     exit 1)
