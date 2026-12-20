@@ -30,3 +30,7 @@
  (name test_sun_devices)
  (libraries sun_devices sun_check unix))
 
+(test
+ (name test_spike_threads)
+ (libraries threads unix apollo))
+
