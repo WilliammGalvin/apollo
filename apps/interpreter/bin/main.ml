@@ -133,7 +133,12 @@ let run_scene file =
             d.range.start_col d.message)
         diags;
       exit 1);
+  (* SIGINT lifecycle: cancel queued jobs, await running ones (in
+     [eval_program] cleanup), exit 130. *)
+  Sys.set_signal Sys.sigint
+    (Sys.Signal_handle (fun _ -> Sun_eval.Eval.interrupt ()));
   try Sun_eval.Eval.eval_program ctx program with
+  | Sun_eval.Eval.Interrupted -> exit 130
   | Failure msg ->
       Printf.eprintf "%s\n%!" msg;
       exit 1

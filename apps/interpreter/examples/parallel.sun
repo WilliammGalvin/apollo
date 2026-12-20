@@ -1,0 +1,12 @@
+% Parallel debug-driver example: finite, safe for automated checks.
+% Branch 1 turns A on; branch 2 pulses B. Branches join before "done".
+@device A using "debug"
+@device B using "debug"
+start:
+  parallel:
+    A on
+    loop 3:
+      B brightness 50
+      wait 100ms
+  log "done"
+  A off

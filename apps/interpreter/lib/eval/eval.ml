@@ -1,7 +1,28 @@
 open Sun_parser.Ast
 
+(** Raised when [interrupt] (SIGINT) stops the program. [main] maps
+    this to exit status 130 after the scheduler has cancelled queued
+    jobs and awaited running ones. *)
+exception Interrupted
+
+(** Program-wide stop flag: set by [interrupt] or by the first failing
+    parallel branch. Branch sleeps and [loop inf] iterations poll it. *)
+let stopped = Atomic.make false
+
+let current_scheduler : Apollo.scheduler option ref = ref None
+
+(** SIGINT entry point (installed by [bin/main.ml]): set the stop flag
+    and cancel every queued job. Running jobs complete (bounded by
+    driver send timeouts); branch sleeps wake within one 10ms slice. *)
+let interrupt () =
+  Atomic.set stopped true;
+  Option.iter Apollo.cancel_all !current_scheduler
+
+let check_stopped () = if Atomic.get stopped then raise Interrupted
+
 type env = {
   registry : Apollo.registry;
+  scheduler : Apollo.scheduler;
   devices : (string, Apollo.device) Hashtbl.t;
   colours : (string, int * int * int) Hashtbl.t;
   groups : (string, string list) Hashtbl.t;
@@ -25,8 +46,10 @@ let load_plugins_into registry =
 let create_env () =
   let registry = Apollo.registry_new () in
   load_plugins_into registry;
+  let scheduler = Apollo.scheduler_new registry ~worker_count:0 in
   {
     registry;
+    scheduler;
     devices = Hashtbl.create 16;
     colours = Hashtbl.create 16;
     groups = Hashtbl.create 16;
@@ -105,30 +128,67 @@ let expand_target env (t : target) =
     | Some members -> members
     | None -> failwith (Printf.sprintf "unknown device or group '%s'" t.name)
 
-let apply_to_target env (t : target) command =
-  List.iter
-    (fun device_name ->
-      match command (find_bulb env device_name) with
-      | Ok () -> ()
-      | Error msg ->
-          failwith (Printf.sprintf "device %s: %s" device_name msg))
-    (expand_target env t)
+(** Submit one device command to the scheduler and await it. Errors
+    name the device and abort (existing failure semantics). *)
+let run_command env device_name capability args =
+  check_stopped ();
+  let bulb = find_bulb env device_name in
+  let job = Apollo.submit env.scheduler bulb ~capability args in
+  match Apollo.await_job job with
+  | Ok () -> ()
+  | Error msg ->
+      failwith (Printf.sprintf "device %s: %s" device_name msg)
 
+(** Sequential context: group members submit+await one at a time in
+    declaration order (Q8: abort on the first failing member).
+    Inside a [parallel:] branch, a group submits all member jobs
+    first, then awaits them all; a failure cancels sibling queued
+    jobs and names the failing member. *)
+let apply_command env ~in_parallel t capability args =
+  let members = expand_target env t in
+  if in_parallel && List.length members > 1 then (
+    let jobs =
+      List.map
+        (fun device_name ->
+          check_stopped ();
+          ( device_name,
+            Apollo.submit env.scheduler (find_bulb env device_name)
+              ~capability args ))
+        members
+    in
+    List.iter
+      (fun (device_name, job) ->
+        match Apollo.await_job job with
+        | Ok () -> ()
+        | Error msg ->
+            Apollo.cancel_all env.scheduler;
+            failwith (Printf.sprintf "device %s: %s" device_name msg))
+      jobs)
+  else
+    List.iter (fun device_name -> run_command env device_name capability args) members
+
+(** Per-branch sleep: 10ms slices so [interrupt] wakes promptly
+    instead of after the full wait / settle gate. *)
 let sleep_ms ms =
-  let seconds = ms / 1000 and remainder_ms = ms mod 1000 in
-  if seconds > 0 then Unix.sleep seconds;
-  if remainder_ms > 0 then
-    ignore (Unix.select [] [] [] (float_of_int remainder_ms /. 1000.))
+  let deadline = Unix.gettimeofday () +. (float_of_int ms /. 1000.) in
+  let rec loop () =
+    check_stopped ();
+    let remaining = deadline -. Unix.gettimeofday () in
+    if remaining > 0. then (
+      ignore (Unix.select [] [] [] (min 0.01 remaining));
+      loop ())
+  in
+  loop ()
 
-let rec eval_expr env = function
+let rec eval_expr env ~in_parallel = function
   | Log (s, _) -> Printf.printf "%s\n%!" s
   | Wait (ms, _) -> sleep_ms ms
-  | DeviceOn t -> apply_to_target env t Apollo.on
-  | DeviceOff t -> apply_to_target env t Apollo.off
+  | DeviceOn t -> apply_command env ~in_parallel t "power" [ 1 ]
+  | DeviceOff t -> apply_command env ~in_parallel t "power" [ 0 ]
   | DeviceBrightness (t, (v, _)) ->
-      apply_to_target env t (fun bulb -> Apollo.brightness bulb v)
+      apply_command env ~in_parallel t "brightness" [ v ]
   | DeviceHsv (t, HsvNumeric { h = (h, _); s = (s, _); v = (v, _) }) ->
-      apply_to_target env t (fun bulb -> Apollo.hsv bulb h s v)
+      apply_command env ~in_parallel t "hsv" [ h; s; v ]
   | DeviceHsv (t, HsvNamed c) ->
       let rgb =
         match Hashtbl.find_opt env.colours c.name with
@@ -136,31 +196,79 @@ let rec eval_expr env = function
         | None -> failwith (Printf.sprintf "unknown colour '%s'" c.name)
       in
       let h, s, v = Sun_color.rgb_to_hsv rgb in
-      apply_to_target env t (fun bulb -> Apollo.hsv bulb h s v)
+      apply_command env ~in_parallel t "hsv" [ h; s; v ]
   | DeviceTemp (t, (temp, _)) ->
-      apply_to_target env t (fun bulb -> Apollo.color_temp bulb temp)
-  | Parallel _ -> failwith "parallel: not yet implemented (scheduler eval follows)"
+      apply_command env ~in_parallel t "color_temp" [ temp ]
   | Loop (count, body, _) ->
       (match count with
       | Some (n, _) ->
           for _ = 1 to n do
-            List.iter (eval_expr env) body
+            check_stopped ();
+            List.iter (eval_expr env ~in_parallel) body
           done
       | None ->
           let rec forever () =
-            List.iter (eval_expr env) body;
+            check_stopped ();
+            List.iter (eval_expr env ~in_parallel) body;
             forever ()
           in
           forever ())
+  | Parallel branches ->
+      (* Fork-join: one thread per branch. The first real error sets
+         the stop flag, cancels queued jobs scheduler-wide, and is
+         re-raised after the join -- execution never continues past
+         the block on error. Device tables are read-only here (init
+         ran sequentially before [start:]). *)
+      let n = List.length branches in
+      let results : exn option array = Array.make n None in
+      let run_branch i branch =
+        try List.iter (eval_expr env ~in_parallel:true) branch
+        with e ->
+          results.(i) <- Some e;
+          Atomic.set stopped true;
+          Apollo.cancel_all env.scheduler
+      in
+      let threads =
+        List.mapi (fun i branch -> Thread.create (run_branch i) branch) branches
+      in
+      List.iter Thread.join threads;
+      let first_error =
+        (* 0 = no result, 1 = Interrupted, 2 = a real error *)
+        let kind_of = function
+          | None -> 0
+          | Some e -> (match e with Interrupted -> 1 | _ -> 2)
+        in
+        let rec find_kind want i =
+          if i >= n then None
+          else if kind_of results.(i) = want then results.(i)
+          else find_kind want (i + 1)
+        in
+        (* a real branch error outranks the Interrupted results that
+           the stop flag then caused in sibling branches *)
+        match find_kind 2 0 with
+        | Some _ as e -> e
+        | None -> find_kind 1 0
+      in
+      (match first_error with None -> () | Some e -> raise e)
 
 let eval_program (ctx : Sun_check.context) (prog : program) =
+  Atomic.set stopped false;
   let env = create_env () in
-  List.iter (init_device env ctx) prog.devices;
-  List.iter
-    (fun (c : colour) -> Hashtbl.add env.colours c.name (c.r, c.g, c.b))
-    prog.colours;
-  List.iter
-    (fun (g : group) ->
-      Hashtbl.add env.groups g.name (List.map fst g.members))
-    prog.groups;
-  List.iter (eval_expr env) prog.main
+  current_scheduler := Some env.scheduler;
+  let outcome =
+    try
+      List.iter (init_device env ctx) prog.devices;
+      List.iter
+        (fun (c : colour) -> Hashtbl.add env.colours c.name (c.r, c.g, c.b))
+        prog.colours;
+      List.iter
+        (fun (g : group) ->
+          Hashtbl.add env.groups g.name (List.map fst g.members))
+        prog.groups;
+      List.iter (eval_expr env ~in_parallel:false) prog.main;
+      None
+    with e -> Some e
+  in
+  current_scheduler := None;
+  Apollo.scheduler_free env.scheduler;
+  match outcome with None -> () | Some e -> raise e

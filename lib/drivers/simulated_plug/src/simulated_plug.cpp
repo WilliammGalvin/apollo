@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <ctime>
 
 namespace {
 
@@ -17,11 +18,14 @@ struct PlugCtx {
 
 void plug_destroy(void *ctx) { std::free(ctx); }
 
-int plug_send_command(void *ctx, const char *cmd, char *response, int max_len) {
-  (void)ctx;
+int plug_send_command(void *ctxp, const char *cmd, char *response, int max_len) {
+  PlugCtx *ctx = static_cast<PlugCtx *>(ctxp);
   if (const char *log = std::getenv("SIMPLUG_LOG")) {
     if (std::FILE *f = std::fopen(log, "a")) {
-      std::fprintf(f, "%s\n", cmd);
+      struct timespec ts;
+      clock_gettime(CLOCK_MONOTONIC, &ts);
+      long long ms = (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
+      std::fprintf(f, "%lld %s %s\n", ms, ctx ? ctx->address : "", cmd);
       std::fclose(f);
     }
   }
