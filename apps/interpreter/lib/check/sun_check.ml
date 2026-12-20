@@ -33,10 +33,7 @@ type diagnostic = {
 }
 [@@deriving show]
 
-(** Q9 default: static known set, kept in a single list. *)
-let known_drivers = [ "kasa"; "debug" ]
-
-let check_program (prog : Ast.program) : diagnostic list =
+let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
   let diags = ref [] in
   let err range message =
     diags := { range; message; severity = `Error } :: !diags
@@ -46,8 +43,12 @@ let check_program (prog : Ast.program) : diagnostic list =
       err range
         (Printf.sprintf "%s %d out of range %d-%d" what value lo hi)
   in
+  let driver_info_of name =
+    List.find_opt
+      (fun (d : driver_info) -> String.equal d.name name)
+      ctx.drivers
+  in
   (* --- duplicate names --- *)
-  (* Devices and groups share one target namespace. *)
   let seen_targets : (string, unit) Hashtbl.t = Hashtbl.create 16 in
   let declare_target kind name range =
     if Hashtbl.mem seen_targets name then
@@ -76,9 +77,11 @@ let check_program (prog : Ast.program) : diagnostic list =
   List.iter
     (fun (d : Ast.device) ->
       check_int_in_range ~what:"port" (d.port, d.port_range) 1 65535;
-      if not (List.mem d.connector known_drivers) then
-        err d.connector_range
-          (Printf.sprintf "unknown driver '%s'" d.connector))
+      (match driver_info_of d.connector with
+      | None ->
+          err d.connector_range
+            (Printf.sprintf "unknown driver '%s'" d.connector)
+      | Some _ -> ()))
     prog.devices;
   List.iter
     (fun (c : Ast.colour) ->
@@ -99,6 +102,57 @@ let check_program (prog : Ast.program) : diagnostic list =
         g.members)
     prog.groups;
   (* --- statements --- *)
+  let target_device_names (t : Ast.target) =
+    if is_device t.name then [ t.name ]
+    else
+      match
+        List.find_opt
+          (fun (g : Ast.group) -> String.equal g.name t.name)
+          prog.groups
+      with
+      | Some g -> List.map fst g.members
+      | None -> []
+  in
+  let validate_args whats ranges args =
+    let rec zip args whats ranges =
+      match (args, whats, ranges) with
+      | ((value, range) :: ta, what :: tw, (lo, hi) :: tr) ->
+          check_int_in_range ~what (value, range) lo hi;
+          zip ta tw tr
+      | _ -> ()
+    in
+    zip args whats ranges
+  in
+  let check_capability (t : Ast.target) ~verb ~cap_id ~whats ~fallback
+      ~args =
+    List.iter
+      (fun device_name ->
+        let decl =
+          List.find_opt
+            (fun (d : Ast.device) -> String.equal d.name device_name)
+            prog.devices
+        in
+        match decl with
+        | None -> ()
+        | Some decl ->
+            (match driver_info_of decl.connector with
+            | None ->
+                (* unknown driver already reported; spec fallback ranges *)
+                validate_args whats fallback args
+            | Some info -> (
+                match
+                  List.find_opt
+                    (fun (c : capability) -> String.equal c.id cap_id)
+                    info.capabilities
+                with
+                | None ->
+                    err t.range
+                      (Printf.sprintf
+                         "device '%s' driver '%s' does not support %s (missing capability '%s')"
+                         device_name decl.connector verb cap_id)
+                | Some cap -> validate_args whats cap.args args)))
+      (target_device_names t)
+  in
   let check_target (t : Ast.target) =
     if not (is_target t.name) then
       err t.range (Printf.sprintf "unknown device or group '%s'" t.name)
@@ -110,24 +164,36 @@ let check_program (prog : Ast.program) : diagnostic list =
     | Ast.Wait (n, range) ->
         if n < 0 then
           err range (Printf.sprintf "wait duration %d is negative" n)
-    | Ast.DeviceOn t -> check_target t
-    | Ast.DeviceOff t -> check_target t
+    | Ast.DeviceOn t ->
+        check_target t;
+        check_capability t ~verb:"on" ~cap_id:"power" ~whats:[ "power" ]
+          ~fallback:[ (0, 1) ] ~args:[]
+    | Ast.DeviceOff t ->
+        check_target t;
+        check_capability t ~verb:"off" ~cap_id:"power" ~whats:[ "power" ]
+          ~fallback:[ (0, 1) ] ~args:[]
     | Ast.DeviceBrightness (t, v) ->
         check_target t;
-        check_int_in_range ~what:"brightness" v 0 100
+        check_capability t ~verb:"brightness" ~cap_id:"brightness"
+          ~whats:[ "brightness" ] ~fallback:[ (0, 100) ] ~args:[ v ]
     | Ast.DeviceHsv (t, Ast.HsvNumeric { h; s; v }) ->
         check_target t;
-        check_int_in_range ~what:"hue" h 0 360;
-        check_int_in_range ~what:"saturation" s 0 100;
-        check_int_in_range ~what:"value" v 0 100
+        check_capability t ~verb:"hsv" ~cap_id:"hsv"
+          ~whats:[ "hue"; "saturation"; "value" ]
+          ~fallback:[ (0, 360); (0, 100); (0, 100) ]
+          ~args:[ h; s; v ]
     | Ast.DeviceHsv (t, Ast.HsvNamed c) ->
         check_target t;
+        check_capability t ~verb:"hsv" ~cap_id:"hsv"
+          ~whats:[ "hue"; "saturation"; "value" ]
+          ~fallback:[ (0, 360); (0, 100); (0, 100) ]
+          ~args:[];
         if not (Hashtbl.mem seen_colours c.name) then
           err c.range (Printf.sprintf "unknown colour '%s'" c.name)
     | Ast.DeviceTemp (t, v) ->
-        (* Q1 (owner decision): colour temperature is 1800-10000. *)
         check_target t;
-        check_int_in_range ~what:"temperature" v 1800 10000
+        check_capability t ~verb:"temp" ~cap_id:"color_temp"
+          ~whats:[ "temperature" ] ~fallback:[ (1800, 10000) ] ~args:[ v ]
     | Ast.Loop (count, body, _range) ->
         (match count with
         | Some (n, range) when n < 0 ->

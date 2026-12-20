@@ -5,7 +5,7 @@ type range = Ast.range
 
 type capability = {
   id : string;
-  args : (int * int) list;  (* declared (min, max) per argument *)
+  args : (int * int) list;
   settle_ms : int;
 }
 
@@ -33,11 +33,7 @@ type diagnostic = {
 }
 [@@deriving show]
 
-val known_drivers : string list
-(** Static driver list (Q9 default), in one place. *)
-
-val check_program : Ast.program -> diagnostic list
-(** All semantic errors in [prog], accumulated (never raises). One checker
-    serves the interpreter (fatal, non-zero exit) and the LSP
-    (publishDiagnostics, source = "sun"). Temperature range is not checked
-    (Q1 is an open decision). *)
+val check_program : context -> Ast.program -> diagnostic list
+(** All semantic errors in [prog], accumulated (never raises). Driver
+    validity and per-verb capability/range checks come from [ctx]
+    (discovered plugin manifests); the hard-coded driver list is gone. *)

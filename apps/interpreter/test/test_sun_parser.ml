@@ -4,6 +4,38 @@
 open Sun_parser
 open Ast
 
+let check_ctx : Sun_check.context =
+  {
+    Sun_check.drivers =
+      [
+        {
+          Sun_check.name = "debug";
+          endpoint_kind = "tcp-host";
+          default_port = Some 9999;
+          capabilities =
+            [
+              { Sun_check.id = "power"; args = [ (0, 1) ]; settle_ms = 0 };
+              {
+                Sun_check.id = "brightness";
+                args = [ (0, 100) ];
+                settle_ms = 0;
+              };
+              {
+                Sun_check.id = "hsv";
+                args = [ (0, 360); (0, 100); (0, 100) ];
+                settle_ms = 0;
+              };
+              {
+                Sun_check.id = "color_temp";
+                args = [ (1800, 10000) ];
+                settle_ms = 0;
+              };
+            ];
+        };
+      ];
+    devices = [];
+  }
+
 let failures = ref 0
 
 let check name cond =
@@ -136,7 +168,7 @@ let () =
             t.name = "all" && c.name = "warm"
         | _ -> false);
       check "parsed program passes checker"
-        (Sun_check.check_program prog = [])
+        (Sun_check.check_program check_ctx prog = [])
   | None -> ());
 
   (* numeric hsv, temp, log, % comment *)
@@ -198,7 +230,7 @@ let () =
    with
   | Some prog ->
       check "checker rejects unknown colour"
-        (Sun_check.check_program prog <> [])
+        (Sun_check.check_program check_ctx prog <> [])
   | None -> ());
 
   if !failures > 0 then (

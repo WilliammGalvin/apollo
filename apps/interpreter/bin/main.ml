@@ -35,7 +35,11 @@ let () =
         Printf.eprintf "%s: %s\n%!" file msg;
         exit 1
   in
-  (match Sun_check.check_program program with
+  let discovery_ctx =
+    Sun_plugins.to_context
+      (fst (Sun_plugins.discover (Sun_plugins.default_plugin_dirs ())))
+  in
+  (match Sun_check.check_program discovery_ctx program with
   | [] -> ()
   | diags ->
       List.iter

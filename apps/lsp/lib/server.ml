@@ -79,7 +79,11 @@ let diagnostics_for_text uri text =
       List.map
         (fun (d : Sun_check.diagnostic) ->
           diagnostic_json (lsp_range d.range) d.message)
-        (Sun_check.check_program program)
+        (Sun_check.check_program
+           (Sun_plugins.to_context
+              (fst
+                 (Sun_plugins.discover (Sun_plugins.default_plugin_dirs ()))))
+           program)
 
 let text_document field_name params =
   match field "textDocument" params with

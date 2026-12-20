@@ -24,7 +24,7 @@ let contains haystack needle =
 let has_error prog substr =
   List.exists
     (fun (d : Sun_check.diagnostic) -> contains d.message substr)
-    (Sun_check.check_program prog)
+    (Sun_check.check_program test_ctx prog)
 
 let r line col : Ast.range =
   { file = "test.sun"; start_line = line; start_col = col;
@@ -52,6 +52,34 @@ let base_prog main =
     groups = [];
     main;
     range = r 1 0;
+  }
+
+let full_caps : Sun_check.capability list =
+  [
+    { id = "power"; args = [ (0, 1) ]; settle_ms = 0 };
+    { id = "brightness"; args = [ (0, 100) ]; settle_ms = 0 };
+    { id = "hsv"; args = [ (0, 360); (0, 100); (0, 100) ]; settle_ms = 0 };
+    { id = "color_temp"; args = [ (1800, 10000) ]; settle_ms = 0 };
+  ]
+
+let test_ctx : Sun_check.context =
+  {
+    drivers =
+      [
+        {
+          Sun_check.name = "debug";
+          endpoint_kind = "tcp-host";
+          default_port = Some 9999;
+          capabilities = full_caps;
+        };
+        {
+          Sun_check.name = "kasa";
+          endpoint_kind = "tcp-host";
+          default_port = Some 9999;
+          capabilities = full_caps;
+        };
+      ];
+    devices = [];
   }
 
 let () =
@@ -95,7 +123,7 @@ let () =
         ];
     }
   in
-  check "valid program has no errors" (Sun_check.check_program valid = []);
+  check "valid program has no errors" (Sun_check.check_program test_ctx valid = []);
   (* unknown colour is an error *)
   check "unknown colour is an error"
     (has_error
@@ -206,7 +234,7 @@ let () =
        "red 256 out of range 0-255");
   (* diagnostics carry the offending node's range *)
   let brightness_diag =
-    match Sun_check.check_program
+    match Sun_check.check_program test_ctx
             (base_prog [ DeviceBrightness (tgt "A", (101, r 42 15)) ]) with
     | d :: _ -> Some d
     | [] -> None
@@ -216,6 +244,38 @@ let () =
     | Some (d : Sun_check.diagnostic) ->
         d.range.start_line = 42 && d.range.start_col = 15
     | None -> false);
+  (* capability-aware: temp/brightness on a power-only driver errors *)
+  let plug_ctx : Sun_check.context =
+    {
+      drivers =
+        [
+          {
+            Sun_check.name = "plugdrv";
+            endpoint_kind = "tcp-host";
+            default_port = Some 9999;
+            capabilities = [ { id = "power"; args = [ (0, 1) ]; settle_ms = 0 } ];
+          };
+        ];
+      devices = [];
+    }
+  in
+  let plug_prog =
+    {
+      (base_prog [ DeviceBrightness (tgt "A", (50, r 5 15)) ]) with
+      devices = [ dev ~connector:"plugdrv" "A" ];
+    }
+  in
+  check "brightness on power-only driver is an error"
+    (List.exists
+       (fun (d : Sun_check.diagnostic) -> contains d.message "does not support")
+       (Sun_check.check_program plug_ctx plug_prog));
+  check "on is fine on power-only driver"
+    (Sun_check.check_program plug_ctx
+       {
+         plug_prog with
+         main = [ DeviceOn (tgt "A") ];
+       }
+     = []);
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
     exit 1)
