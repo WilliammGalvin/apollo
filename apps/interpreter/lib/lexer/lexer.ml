@@ -22,6 +22,11 @@ let keyword_or_ident word =
   | "brightness" -> Parser.BRIGHTNESS
   | "hsv" -> Parser.HSV
   | "temp" -> Parser.TEMP
+  | "using" -> Parser.USING
+  | "address" -> Parser.ADDRESS
+  | "id" -> Parser.ID
+  | "port" -> Parser.PORT
+  | "settle" -> Parser.SETTLE
   | _ -> Parser.IDENT word
 
 let read_string buf =

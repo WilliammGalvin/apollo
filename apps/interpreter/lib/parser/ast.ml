@@ -39,15 +39,24 @@ let range_of_offsets ~file src start_off end_off : range =
   let end_line, end_col = line_col_of_offset src end_off in
   { file; start_line; start_col; end_line; end_col }
 
+type device_ref =
+  | Registered of string
+      (* [@device NAME] — resolved against the registry (checker ctx) *)
+  | Inline of {
+      driver : string;
+      address : string option;
+      (* [address "..."] or [id "..."], both stored here *)
+      port : int option;
+    }
+[@@deriving show]
+
 type device = {
   name : string;
   name_range : range;
-  host : string;
-  host_range : range;
-  port : int;
-  port_range : range;
-  connector : string;
-  connector_range : range;
+  ref_ : device_ref;
+  driver_range : range option;
+  settle_ms : int option;
+      (* inline form only; registered form takes settle from registry *)
   range : range;  (* whole declaration *)
 }
 [@@deriving show]

@@ -1,7 +1,7 @@
 % Finite debug-driver example: safe to run in automated checks
 % (debug driver, near-zero waits, no infinite loops).
-@device A [ "127.0.0.1", 9999, "debug" ]
-@device B [ "127.0.0.1", 9999, "debug" ]
+@device A using "debug" address "127.0.0.1" port 9999
+@device B using "debug" address "127.0.0.1" port 9999
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:

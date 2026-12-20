@@ -74,14 +74,90 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
     List.exists (fun (d : Ast.device) -> String.equal d.name name) prog.devices
   in
   (* --- declarations --- *)
+  let ctx_device_of name =
+    List.find_opt
+      (fun (di : device_info) -> String.equal di.name name)
+      ctx.devices
+  in
+  (* Effective driver name for a program device declaration. *)
+  let driver_of_decl (d : Ast.device) : string option =
+    match d.ref_ with
+    | Ast.Inline { driver; _ } -> Some driver
+    | Ast.Registered n -> (
+        match ctx_device_of n with
+        | Some di -> Some di.driver
+        | None -> None)
+  in
   List.iter
     (fun (d : Ast.device) ->
-      check_int_in_range ~what:"port" (d.port, d.port_range) 1 65535;
-      (match driver_info_of d.connector with
-      | None ->
-          err d.connector_range
-            (Printf.sprintf "unknown driver '%s'" d.connector)
-      | Some _ -> ()))
+      match d.ref_ with
+      | Ast.Registered n -> (
+          match ctx_device_of n with
+          | None ->
+              let known =
+                match ctx.devices with
+                | [] -> "none"
+                | ds ->
+                    String.concat ", "
+                      (List.map (fun (di : device_info) -> di.name) ds)
+              in
+              err d.name_range
+                (Printf.sprintf
+                   "unknown registered device '%s' (registered devices: %s)"
+                   n known)
+          | Some di -> (
+              match driver_info_of di.driver with
+              | None ->
+                  err d.name_range
+                    (Printf.sprintf
+                       "registered device '%s' uses driver '%s' which is \
+                        not available (missing or invalid plugin '%s')"
+                       n di.driver di.driver)
+              | Some _ -> ()))
+      | Ast.Inline { driver; address; port } ->
+          (match ctx_device_of d.name with
+          | Some _ ->
+              err d.name_range
+                (Printf.sprintf
+                   "duplicate device name '%s' collides with registered \
+                    device '%s'"
+                   d.name d.name)
+          | None -> ());
+          (match port with
+          | Some p -> check_int_in_range ~what:"port" (p, d.range) 1 65535
+          | None -> ());
+          (match driver_info_of driver with
+          | None ->
+              err
+                (Option.value ~default:d.range d.driver_range)
+                (Printf.sprintf "unknown driver '%s'" driver)
+          | Some info -> (
+              match info.endpoint_kind with
+              | "none" -> (
+                  match address with
+                  | Some _ ->
+                      err d.range
+                        (Printf.sprintf
+                           "driver '%s' has endpoint kind 'none' and \
+                            takes no address" driver)
+                  | None -> ())
+              | "tcp-host" -> (
+                  match address with
+                  | None ->
+                      err d.range
+                        (Printf.sprintf
+                           "driver '%s' requires an address (endpoint \
+                            kind 'tcp-host')" driver)
+                  | Some _ -> ())
+              | "id" -> (
+                  match address with
+                  | None ->
+                      err d.range
+                        (Printf.sprintf
+                           "driver '%s' requires an id (endpoint kind \
+                            'id')" driver)
+                  | Some _ -> ())
+              | _ -> ())))
     prog.devices;
   List.iter
     (fun (c : Ast.colour) ->
@@ -134,8 +210,13 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
         in
         match decl with
         | None -> ()
-        | Some decl ->
-            (match driver_info_of decl.connector with
+        | Some decl -> (
+            let driver_name = driver_of_decl decl in
+            (match
+               (match driver_name with
+               | Some dn -> driver_info_of dn
+               | None -> None)
+             with
             | None ->
                 (* unknown driver already reported; spec fallback ranges *)
                 validate_args whats fallback args
@@ -149,7 +230,9 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
                     err t.range
                       (Printf.sprintf
                          "device '%s' driver '%s' does not support %s (missing capability '%s')"
-                         device_name decl.connector verb cap_id)
+                         device_name
+                         (Option.value ~default:"?" driver_name)
+                         verb cap_id)
                 | Some cap -> validate_args whats cap.args args)))
       (target_device_names t)
   in

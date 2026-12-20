@@ -105,7 +105,15 @@ let em_dash = "\xe2\x80\x94"
 let approx = "\xe2\x89\x88"
 
 let device_hover (d : Sun_parser.Ast.device) =
-  Printf.sprintf "%s %s %s:%d via %s" d.name em_dash d.host d.port d.connector
+  match d.ref_ with
+  | Sun_parser.Ast.Inline { driver; address; port } ->
+      let addr = Option.value ~default:"" address in
+      let port_s =
+        match port with Some p -> string_of_int p | None -> "default"
+      in
+      Printf.sprintf "%s %s %s:%s via %s" d.name em_dash addr port_s driver
+  | Sun_parser.Ast.Registered n ->
+      Printf.sprintf "%s %s registered device '%s'" d.name em_dash n
 
 let colour_hover (c : Sun_parser.Ast.colour) =
   let h, s, v = Sun_color.rgb_to_hsv (c.r, c.g, c.b) in

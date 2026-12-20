@@ -34,12 +34,11 @@ let dev ?(port = 9999) ?(connector = "debug") name =
   {
     name;
     name_range = r 1 0;
-    host = "127.0.0.1";
-    host_range = r 1 0;
-    port;
-    port_range = r 1 20;
-    connector;
-    connector_range = r 1 30;
+    ref_ =
+      Inline
+        { driver = connector; address = Some "127.0.0.1"; port = Some port };
+    driver_range = Some (r 1 30);
+    settle_ms = None;
     range = r 1 0;
   }
 

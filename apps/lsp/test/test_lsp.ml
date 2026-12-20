@@ -79,10 +79,10 @@ let notification method_ params =
 let uri = "file:///test.sun"
 
 let bad_src =
-  "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\nstart:\n  A hsv nope\n"
+  "@device A using \"debug\" address \"127.0.0.1\" port 9999\nstart:\n  A hsv nope\n"
 
 let good_src =
-  "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\nstart:\n  A on\n"
+  "@device A using \"debug\" address \"127.0.0.1\" port 9999\nstart:\n  A on\n"
 
 let did_open text =
   notification "textDocument/didOpen"
@@ -118,7 +118,7 @@ let pos_params line character =
     ]
 
 let feature_src =
-  "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\n\
+  "@device A using \"debug\" address \"127.0.0.1\" port 9999\n\
    @color warm = rgb 255 180 80\n\
    @color red = rgb 255 0 0\n\
    @group all = [A]\n\

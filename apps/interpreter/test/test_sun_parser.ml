@@ -73,8 +73,8 @@ let parse_err name src =
       incr failures;
       Printf.printf "FAIL - %s should be rejected\n%!" name
 
-let device_a = "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\n"
-let device_b = "@device B [ \"127.0.0.1\", 9999, \"debug\" ]\n"
+let device_a = "@device A using \"debug\" address \"127.0.0.1\" port 9999\n"
+let device_b = "@device B using \"debug\" address \"127.0.0.1\" port 9999\n"
 
 let () =
   (* named colour parses (plan Task 4 Step 1) *)
@@ -232,6 +232,49 @@ let () =
       check "checker rejects unknown colour"
         (Sun_check.check_program check_ctx prog <> [])
   | None -> ());
+
+  (* registered + inline device forms (registry plan Task 2) *)
+  (match
+     parse_ok "registered device" "@device kitchen\nstart:\n  kitchen on\n"
+   with
+   | Some prog ->
+       check "registered device ref"
+         (match prog.devices with
+          | [ d ] -> d.ref_ = Registered "kitchen" && d.settle_ms = None
+          | _ -> false)
+   | None -> ());
+  (match
+     parse_ok "inline device" "@device A using \"debug\"\nstart:\n  A on\n"
+   with
+   | Some prog ->
+       check "inline device ref"
+         (match prog.devices with
+          | [ d ] ->
+              d.ref_
+              = Inline { driver = "debug"; address = None; port = None }
+          | _ -> false)
+   | None -> ());
+  (match
+     parse_ok "inline device with address/port/settle/id"
+       "@device A using \"kasa\" address \"10.0.0.1\" port 9999 settle 800ms\n\
+        @device B using \"hue\" id \"bridge/room\"\nstart:\n  A on\n  B off\n"
+   with
+   | Some prog ->
+       check "inline options"
+         (match prog.devices with
+          | [ a; b ] ->
+              a.settle_ms = Some 800
+              && (match a.ref_ with
+                  | Inline { address = Some "10.0.0.1"; port = Some 9999; _ } ->
+                      true
+                  | _ -> false)
+              && (match b.ref_ with
+                  | Inline { address = Some "bridge/room"; _ } -> true
+                  | _ -> false)
+          | _ -> false)
+   | None -> ());
+  parse_err "array device form rejected"
+    "@device A [ \"127.0.0.1\", 9999, \"debug\" ]\nstart:\n  A on\n";
 
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;

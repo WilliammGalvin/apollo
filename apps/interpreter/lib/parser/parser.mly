@@ -10,6 +10,7 @@
 %token AT DEVICE COLOR GROUP LBRACKET RBRACKET COMMA COLON EQ
 %token START LOOP INF RGB LOG WAIT ON OFF
 %token BRIGHTNESS HSV TEMP
+%token USING ADDRESS ID PORT SETTLE
 %token <string> IDENT STRING
 %token <int> INT DURATION
 %token NEWLINE INDENT DEDENT
@@ -45,18 +46,40 @@ declaration:
     | g = group { g }
 
 device:
-    | at = AT DEVICE name = IDENT
-        lb = LBRACKET host = STRING COMMA port = INT COMMA conn = STRING rb = RBRACKET separators
+    | at = AT DEVICE name = IDENT separators
         { DeviceDecl
             { name;
               name_range = range_of_positions $startpos(name) $endpos(name);
-              host;
-              host_range = range_of_positions $startpos(host) $endpos(host);
-              port;
-              port_range = range_of_positions $startpos(port) $endpos(port);
-              connector = conn;
-              connector_range = range_of_positions $startpos(conn) $endpos(conn);
-              range = range_of_positions $startpos(at) $endpos(rb) } }
+              ref_ = Registered name;
+              driver_range = None;
+              settle_ms = None;
+              range = range_of_positions $startpos(at) $endpos(name) } }
+    | at = AT DEVICE name = IDENT USING conn = STRING
+        addr = inline_endpoint
+        port = inline_port
+        settle = inline_settle
+        separators
+        { DeviceDecl
+            { name;
+              name_range = range_of_positions $startpos(name) $endpos(name);
+              ref_ = Inline { driver = conn; address = addr; port };
+              driver_range =
+                Some (range_of_positions $startpos(conn) $endpos(conn));
+              settle_ms = settle;
+              range = range_of_positions $startpos(at) $endpos(conn) } }
+
+inline_endpoint:
+    | ADDRESS a = STRING { Some a }
+    | ID i = STRING { Some i }
+    | { None }
+
+inline_port:
+    | PORT p = INT { Some p }
+    | { None }
+
+inline_settle:
+    | SETTLE d = DURATION { Some d }
+    | { None }
 
 colour:
     | at = AT COLOR name = IDENT EQ RGB

@@ -55,6 +55,11 @@ let tokenize_all src =
     | Sun_parser.Parser.RGB -> add (`Word "rgb")
     | Sun_parser.Parser.LOG -> add (`Word "log")
     | Sun_parser.Parser.WAIT -> add (`Word "wait")
+    | Sun_parser.Parser.USING -> add (`Word "using")
+    | Sun_parser.Parser.ADDRESS -> add (`Word "address")
+    | Sun_parser.Parser.ID -> add (`Word "id")
+    | Sun_parser.Parser.PORT -> add (`Word "port")
+    | Sun_parser.Parser.SETTLE -> add (`Word "settle")
     | Sun_parser.Parser.EOF -> stop := true
     | Sun_parser.Parser.NEWLINE | Sun_parser.Parser.INDENT
     | Sun_parser.Parser.DEDENT | Sun_parser.Parser.LBRACKET

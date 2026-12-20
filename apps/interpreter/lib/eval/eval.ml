@@ -34,13 +34,21 @@ let create_env () =
 
 let init_device env (dev : device) =
   let bulb =
-    match
-      Apollo.open_device env.registry ~driver:dev.connector
-        ~address:(Some dev.host) ~port:(Some dev.port) ~settle_ms:0
-    with
-    | Ok bulb -> bulb
-    | Error msg ->
-        failwith (Printf.sprintf "device %s: %s" dev.name msg)
+    match dev.ref_ with
+    | Inline { driver; address; port } -> (
+        match
+          Apollo.open_device env.registry ~driver ~address ~port
+            ~settle_ms:(Option.value ~default:0 dev.settle_ms)
+        with
+        | Ok bulb -> bulb
+        | Error msg ->
+            failwith (Printf.sprintf "device %s: %s" dev.name msg))
+    | Registered _ ->
+        failwith
+          (Printf.sprintf
+             "device %s: registered devices require a registry context \
+              (use 'apollo run')"
+             dev.name)
   in
   Hashtbl.add env.devices dev.name bulb
 
