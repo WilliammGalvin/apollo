@@ -275,6 +275,169 @@ let () =
          main = [ DeviceOn (tgt "A") ];
        }
      = []);
+  (* --- registered / inline resolution (registry plan Task 3) --- *)
+  let reg_dev name ref_ =
+    {
+      name;
+      name_range = r 1 0;
+      ref_;
+      driver_range = None;
+      settle_ms = None;
+      range = r 1 0;
+    }
+  in
+  let ctx_with_device : Sun_check.context =
+    {
+      test_ctx with
+      devices =
+        [
+          {
+            Sun_check.name = "kitchen";
+            driver = "debug";
+            address = Some "127.0.0.1";
+            port = Some 9999;
+            settle_ms = 0;
+          };
+        ];
+    }
+  in
+  let has_error_ctx ctx prog substr =
+    List.exists
+      (fun (d : Sun_check.diagnostic) -> contains d.message substr)
+      (Sun_check.check_program ctx prog)
+  in
+  (* unknown registered device lists known ones *)
+  let unknown_reg =
+    {
+      (base_prog [ DeviceOn (tgt "nope") ]) with
+      devices = [ reg_dev "nope" (Registered "nope") ];
+    }
+  in
+  check "unknown registered device is an error naming it"
+    (has_error_ctx ctx_with_device unknown_reg "unknown registered device 'nope'");
+  check "unknown registered device lists known devices"
+    (has_error_ctx ctx_with_device unknown_reg "kitchen");
+  (* known registered device resolves cleanly *)
+  let known_reg =
+    {
+      (base_prog [ DeviceOn (tgt "kitchen") ]) with
+      devices = [ reg_dev "kitchen" (Registered "kitchen") ];
+    }
+  in
+  check "known registered device checks clean"
+    (Sun_check.check_program ctx_with_device known_reg = []);
+  (* registered device whose driver is missing/invalid errors pre-runtime *)
+  let bad_driver_ctx : Sun_check.context =
+    {
+      ctx_with_device with
+      devices =
+        [
+          {
+            Sun_check.name = "kitchen";
+            driver = "nosuchplug";
+            address = Some "127.0.0.1";
+            port = None;
+            settle_ms = 0;
+          };
+        ];
+    }
+  in
+  check "registered device with missing driver errors naming plugin"
+    (has_error_ctx bad_driver_ctx known_reg "nosuchplug");
+  (* inline name colliding with a registry name is an error *)
+  let collision =
+    {
+      (base_prog [ DeviceOn (tgt "kitchen") ]) with
+      devices = [ dev "kitchen" ];
+    }
+  in
+  check "inline/registry name collision is an error"
+    (has_error_ctx ctx_with_device collision "collides with registered device");
+  (* duplicate registered references still error *)
+  let dup_reg =
+    {
+      unknown_reg with
+      devices =
+        [
+          reg_dev "kitchen" (Registered "kitchen");
+          reg_dev "kitchen" (Registered "kitchen");
+        ];
+      main = [ DeviceOn (tgt "kitchen") ];
+    }
+  in
+  check "duplicate registered reference is an error"
+    (has_error_ctx ctx_with_device dup_reg "duplicate device name 'kitchen'");
+  (* endpoint-kind checks: 'none' driver takes no address; tcp-host needs one *)
+  let debug_none_ctx : Sun_check.context =
+    {
+      Sun_check.drivers =
+        [
+          {
+            Sun_check.name = "debug";
+            endpoint_kind = "none";
+            default_port = None;
+            capabilities = full_caps;
+          };
+        ];
+      devices = [];
+    }
+  in
+  let debug_no_addr =
+    {
+      name = "A";
+      name_range = r 1 0;
+      ref_ = Inline { driver = "debug"; address = None; port = None };
+      driver_range = Some (r 1 20);
+      settle_ms = None;
+      range = r 1 0;
+    }
+  in
+  let debug_prog main =
+    { devices = [ debug_no_addr ]; colours = []; groups = []; main; range = r 1 0 }
+  in
+  check "debug inline without address ok (endpoint none)"
+    (Sun_check.check_program debug_none_ctx (debug_prog [ DeviceOn (tgt "A") ]) = []);
+  let debug_with_addr =
+    {
+      debug_no_addr with
+      ref_ =
+        Inline
+          { driver = "debug"; address = Some "127.0.0.1"; port = None };
+    }
+  in
+  check "address on endpoint-none driver is an error"
+    (has_error_ctx debug_none_ctx
+       { (debug_prog [ DeviceOn (tgt "A") ]) with devices = [ debug_with_addr ] }
+       "takes no address");
+  let tcp_ctx : Sun_check.context =
+    {
+      Sun_check.drivers =
+        [
+          {
+            Sun_check.name = "kasa";
+            endpoint_kind = "tcp-host";
+            default_port = Some 9999;
+            capabilities = full_caps;
+          };
+        ];
+      devices = [];
+    }
+  in
+  let kasa_no_addr =
+    {
+      debug_no_addr with
+      ref_ = Inline { driver = "kasa"; address = None; port = None };
+    }
+  in
+  check "tcp-host inline without address is an error"
+    (has_error_ctx tcp_ctx
+       { (debug_prog [ DeviceOn (tgt "A") ]) with devices = [ kasa_no_addr ] }
+       "requires an address");
+  check "inline port 0 is an error"
+    (has_error_ctx test_ctx
+       { (base_prog []) with devices = [ dev ~port:0 "A" ] }
+       "port 0 out of range");
+
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
     exit 1)
