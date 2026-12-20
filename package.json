@@ -5,12 +5,6 @@
   "description": "Apollo smart-light control project",
   "license": "MIT",
   "workspaces": [
-    "apps/dashboard",
-    "lib/typescript",
     "apps/docs"
-  ],
-  "scripts": {
-    "test": "npm test --workspace=@apollo/typescript",
-    "build": "npm run build --workspace=@apollo/dashboard"
-  }
+  ]
 }

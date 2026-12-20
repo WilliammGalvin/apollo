@@ -12,10 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-go@v5
-        with:
-          go-version: "1.22"
-
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -33,18 +29,10 @@ jobs:
       - name: Install Node dependencies
         run: npm ci
 
-      - name: Build and test (native, OCaml, Go, TypeScript)
+      - name: Build and test (native, OCaml)
         run: |
           eval $(opam env)
           make test
 
-      - name: Build dashboard and documentation site
-        run: |
-          npm run build -w @apollo/dashboard
-          npm run build -w @apollo/docs
-
-      - name: Format and vet the Go server
-        working-directory: apps/server
-        run: |
-          test -z "$(gofmt -l .)"
-          go vet ./...
+      - name: Build documentation site
+        run: npm run build -w @apollo/docs
