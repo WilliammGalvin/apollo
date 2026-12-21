@@ -1,7 +1,41 @@
 open Ctypes
 open Foreign
 
-let lib = Dl.dlopen ~filename:"libapollo.so" ~flags:[ Dl.RTLD_NOW ]
+(** Locate [libapollo.so]: [LD_LIBRARY_PATH]/system search first, then
+    the installed layout relative to this executable
+    ([<prefix>/lib/libapollo.so] for [<prefix>/bin/...]), then a
+    development build tree ([build/libapollo.so] found upward from
+    the cwd). This keeps installed binaries runnable without
+    [LD_LIBRARY_PATH] assuming no [patchelf] post-step. *)
+let lib =
+  let exe_dir =
+    let dir = Filename.dirname Sys.executable_name in
+    if Filename.is_relative dir then Filename.concat (Sys.getcwd ()) dir
+    else dir
+  in
+  let upward_build_lib () =
+    let rec search depth dir =
+      if depth < 0 then None
+      else
+        let candidate = Filename.concat dir "build/libapollo.so" in
+        if Sys.file_exists candidate then Some candidate
+        else
+          let parent = Filename.dirname dir in
+          if String.equal parent dir then None else search (depth - 1) parent
+    in
+    search 8 (Sys.getcwd ())
+  in
+  let candidates =
+    [ "libapollo.so"; Filename.concat exe_dir "../lib/libapollo.so" ]
+    @ (match upward_build_lib () with Some p -> [ p ] | None -> [])
+  in
+  let rec try_candidates = function
+    | [] -> failwith "libapollo.so: not found (set LD_LIBRARY_PATH or install Apollo)"
+    | path :: rest -> (
+        try Dl.dlopen ~filename:path ~flags:[ Dl.RTLD_NOW ]
+        with Dl.DL_error _ -> try_candidates rest)
+  in
+  try_candidates candidates
 
 (* --- ctypes layouts mirroring apollo/driver.h (ABI v1) --- *)
 
