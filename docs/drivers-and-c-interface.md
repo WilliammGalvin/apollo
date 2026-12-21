@@ -6,20 +6,25 @@ slug: /drivers-and-c-interface
 
 # Drivers and the C interface
 
-Apollo is overengineered in exactly one place, on purpose: the layer
-between hardware and everything else. Below it, drivers speak to
-specific bulbs. Above it, APIs speak to programs. The C core in the
-middle never changes when you add either one.
+Apollo is a driver platform, and the platform contract is the layer
+between devices and everything else. Below it, drivers speak to
+specific devices in their own protocols. Above it, APIs speak to
+programs. The C core in the middle never changes when you add either
+one: a device class is a set of capabilities a driver declares, and
+lights — the flagship, best-supported class — are one instance of
+that pattern, not the boundary.
 
-That split is what lets you build your own API on Apollo. This page
-explains the driver system and the C interface, then shows the API
-Apollo ships on top of them: the OCaml API the Sun interpreter uses.
+That split is what lets you publish a driver anyone can load, and
+build your own API on Apollo. This page explains the driver system
+and the C interface, then shows the API Apollo ships on top of
+them: the OCaml API the Sun interpreter uses.
 
 **drivers → C interface → OCaml API → apps**
 
-Adding a new kind of bulb means writing a driver. Adding a new way to
-drive bulbs (a CLI, a Python library, a house dashboard) means
-writing an API. Neither change touches the core or the existing apps.
+Adding a new kind of device means writing a driver. Adding a new way
+to control devices (a CLI, a Python library, a house dashboard)
+means writing an API. Neither change touches the core or the
+existing apps.
 The full layering is on the [Architecture](./architecture.md) page.
 
 In plain terms: each connection type (Wi-Fi today, Bluetooth someday)
@@ -27,8 +32,8 @@ gets a driver that translates standard light commands into that bulb's
 own protocol. Above the drivers, one C interface stays fixed, and FFI
 lets virtually any language call it. I arrived at this shape while
 working out a standard library for my Cherry language. Apollo is that
-lesson applied to lights, and a highlight of what C underneath
-languages makes possible.
+lesson applied to device control, and a highlight of what C
+underneath languages makes possible.
 
 ## The C interface
 

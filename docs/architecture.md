@@ -6,8 +6,8 @@ slug: /architecture
 
 # Architecture
 
-Apollo is layered so that supporting a new kind of bulb means writing
-one new driver, and nothing else changes:
+Apollo is layered so that supporting a new kind of device means
+writing one new driver plugin, and nothing else changes:
 
 **drivers → C interface → OCaml API → apps**
 

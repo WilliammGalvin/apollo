@@ -57,7 +57,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Apollo"
-      description="Control smart lights with Sun scripts"
+      description="Control devices with Sun scripts and pluggable drivers"
     >
       <main className="apollo-home">
         <section
@@ -65,14 +65,16 @@ export default function Home(): ReactNode {
           aria-labelledby="apollo-home-title"
         >
           <div className="apollo-home-copy">
-            <h1 id="apollo-home-title">Home lighting DSL and API</h1>
+            <h1 id="apollo-home-title">Device Control with Sun Scenes and Drivers</h1>
             <p className="apollo-home-lede">
-              Do you want to be Tony Stark? Do you want the power of the{" "}
-              <i>sun</i> on your computer? Apollo is my overengineered DSL and
-              API: a powerful driver system built for many device types, and a
-              small C interface that lets any library connect to all of them.
-              You declare your lights in the Sun language and Apollo sends each
-              command through the driver to your bulbs.
+              Do you want the power of the <i>sun</i> on your computer?
+              Apollo is a driver platform: you declare devices in a Sun
+              scene, and a driver — bundled or published by anyone —
+              translates each capability command into that device's own
+              protocol. Clone a driver into your plugins directory,
+              verify it, register your device, and run the scene. No
+              need to recompile Apollo. Lights are the flagship device
+              class; anything that declares capabilities is first-class.
             </p>
             <div className="apollo-home-actions">
               <Link className="apollo-home-primary" to="/docs/quickstart">

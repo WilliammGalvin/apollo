@@ -6,21 +6,29 @@ slug: /intro
 
 # Apollo overview
 
-Want the power of the sun on your computer? Apollo is my overengineered
-home lighting DSL and API. This repo currently contains one way to
-control your lights:
+Want the power of the sun on your computer? Apollo is a driver
+platform for Sun-controlled devices. A device class is a set of
+capabilities a driver declares — power, brightness, color
+temperature — and anything that declares them is first-class. Lights
+are the flagship class and the worked example in these docs, not the
+boundary of the system.
 
-- a **Sun script**: declare your lights, then run one block of commands
+There is one way to control devices:
 
-A driver does the hardware-specific work at the bottom, one per kind of
-bulb and connection. Drivers are plugins: Apollo ships Kasa (TP-Link
-bulbs over Wi-Fi), a debug driver that only prints commands, and a
-power-only simulated plug, and it loads third-party plugin folders
-the same way. Devices are configured once with
-`apollo devices add` and then named in scenes; a scene can also
-declare an inline one-off device. That is handy when you have no
-bulb at hand: the examples here use the debug driver, so you can try
-everything first and light up a real bulb after.
+- a **Sun script**: declare your devices, then run one block of
+  commands
+
+A driver does the hardware-specific work at the bottom, translating
+capability commands into a device's own protocol. Drivers are
+plugins: Apollo ships Kasa (TP-Link bulbs over Wi-Fi), a debug
+driver that only prints commands, and a power-only simulated plug,
+and it loads third-party plugin folders the same way. Clone a
+driver into a plugins directory, run `apollo plugins verify`,
+register your device once with `apollo devices add`, and name it in
+scenes — no need to recompile Apollo. A scene can also declare an
+inline one-off device. That is handy when you have no device at
+hand: the examples here use the debug driver, so you can try
+everything first and send real commands after.
 
 ## Where to start
 
