@@ -51,6 +51,18 @@ val load_context_with_plugins :
 
 val manifest_to_json : plugin_manifest -> string
 
+val load_registry_for : plugin list -> Apollo.registry
+(** Load every plugin's [.so] into a fresh registry (with the
+    development build-tree fallback). Caller frees the registry. *)
+
+val driver_matches_manifest : plugin -> Apollo.driver_descriptor -> bool
+
+val filter_runtime_mismatches :
+  Sun_check.context -> plugin list -> Sun_check.context
+(** Drop drivers whose loaded descriptor disagrees with their
+    manifest (or fails to load), warning on stderr. Shared by the
+    CLI [run] path and the LSP so both reject the same drivers. *)
+
 val upward_find : string -> string option
 (** Search [Sys.getcwd ()] upward (max 8 levels) for a relative path;
     development-tree fallback used by the CLI/eval loaders. *)

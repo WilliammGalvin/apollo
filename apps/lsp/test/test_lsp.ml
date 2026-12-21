@@ -31,6 +31,22 @@ let count_occurrences haystack needle =
   in
   if n = 0 then 0 else loop 0 0
 
+let find_up rel =
+  let rec search depth dir =
+    if depth < 0 then None
+    else
+      let candidate = Filename.concat dir rel in
+      if Sys.file_exists candidate then Some candidate
+      else
+        let parent = Filename.dirname dir in
+        if String.equal parent dir then None else search (depth - 1) parent
+  in
+  search 8 (Sys.getcwd ())
+
+let copy_file src dst =
+  let data = In_channel.with_open_bin src In_channel.input_all in
+  Out_channel.with_open_bin dst (fun oc -> Out_channel.output_string oc data)
+
 let with_temp_files f =
   let in_path = Filename.temp_file "sun-lsp-in" ".bin" in
   let out_path = Filename.temp_file "sun-lsp-out" ".bin" in
@@ -334,7 +350,13 @@ let () =
     (fun oc ->
       Out_channel.output_string oc
         "@driver fakeplug\n@plugin \"libapollo_fakeplug.so\"\n@abi 1\n\
-         @endpoint none\n@threading serial\n@capability power 0 1 settle 0ms\n");
+         @endpoint none\n@threading serial\n@capability power 0 1 settle 0ms\n\
+         @capability flaky 0 1 settle 0ms\n@capability gate100 0 1 settle 100ms\n\
+         @capability gate800 0 1 settle 800ms\n@capability blocker 0 1 settle 0ms\n");
+  (match find_up "build/test-fixtures/libapollo_fakeplug.so" with
+   | Some src ->
+       copy_file src (Filename.concat pfake "libapollo_fakeplug.so")
+   | None -> ());
   Out_channel.with_open_text
     (Filename.concat pbroken "driver.sun")
     (fun oc -> Out_channel.output_string oc "@bogus x\n");

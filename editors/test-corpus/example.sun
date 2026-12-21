@@ -2,6 +2,9 @@
 % (Highlighting fixture only -- never executed by automated checks.)
 @device A using "kasa" address "10.88.111.62"
 @device B using "debug"
+@device kitchen.bulb
+@device C using "hue" id "bridge-1/living-room" port 9999 settle 800ms
+@device D using "kasa" address "10.88.111.63" port 9999 settle 100ms
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:
@@ -18,5 +21,12 @@ start:
   wait 1m
   loop 3:
     A brightness 50
+    % indented comments keep the current indent
+  PARALLEL:
+    A on
+    loop inf:
+      all off
   loop inf:
     all off
+  ALL ON
+  A Brightness 50

@@ -2,8 +2,7 @@
 
 build:
 	cmake -B build -DAPOLLO_BUILD_TESTS=ON && cmake --build build
-	cd apps/interpreter && dune build
-	cd apps/lsp && dune build
+	dune build
 
 run: build
 	cd apps/interpreter && LD_LIBRARY_PATH=../../build dune exec bin/main.exe -- run examples/finite.sun
@@ -17,4 +16,4 @@ docs:
 
 clean:
 	rm -rf build
-	cd apps/interpreter && dune clean
+	dune clean

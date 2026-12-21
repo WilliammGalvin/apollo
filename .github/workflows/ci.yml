@@ -36,3 +36,18 @@ jobs:
 
       - name: Build documentation site
         run: npm run build -w @apollo/docs
+
+      - name: Compile VS Code extension
+        working-directory: editors/vscode
+        run: |
+          npm ci
+          npm run compile
+
+      - name: Smoke-test installed layout
+        run: |
+          cmake --install build --prefix /tmp/apollo-prefix
+          test -x /tmp/apollo-prefix/bin/apollo
+          test -x /tmp/apollo-prefix/bin/sun-lsp
+          test -x /tmp/apollo-prefix/libexec/apollo/apollo-plugin-probe
+          LD_LIBRARY_PATH=/tmp/apollo-prefix/lib /tmp/apollo-prefix/bin/apollo plugins verify debug
+          printf '' | LD_LIBRARY_PATH=/tmp/apollo-prefix/lib /tmp/apollo-prefix/bin/sun-lsp

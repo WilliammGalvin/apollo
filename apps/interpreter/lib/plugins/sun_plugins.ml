@@ -218,3 +218,68 @@ let upward_find rel =
         if String.equal parent dir then None else search (depth - 1) parent
   in
   search 8 (Sys.getcwd ())
+
+let load_registry_for plugins =
+  let registry = Apollo.registry_new () in
+  List.iter
+    (fun (p : plugin) ->
+      match Apollo.load_plugin registry p.plugin_path with
+      | Ok () -> ()
+      | Error _ ->
+          (match upward_find ("build/lib/drivers/" ^ p.info.name) with
+           | Some dir -> ignore (Apollo.load_directory registry dir)
+           | None -> ()))
+    plugins;
+  registry
+
+let driver_matches_manifest (p : plugin) (d : Apollo.driver_descriptor) =
+  match p.manifest with
+  | None -> false
+  | Some m ->
+      let manifest_caps =
+        List.map
+          (fun (c : Sun_check.capability) -> (c.id, c.args, c.settle_ms))
+          m.capabilities
+      in
+      let port_ok =
+        match (m.default_port, d.d_default_port) with
+        | None, None -> true
+        | Some a, Some b -> a = b
+        | _ -> false
+      in
+      String.equal d.d_name m.driver_name
+      && String.equal d.d_endpoint_kind m.endpoint_kind
+      && port_ok
+      && String.equal d.d_threading (threading_to_string m.threading)
+      && d.d_capabilities = manifest_caps
+
+(** Runtime re-validation: compare each loaded descriptor against its
+    manifest; mismatched plugins are dropped from the context. *)
+let filter_runtime_mismatches ctx plugins =
+  let registry = load_registry_for plugins in
+  let bad : string list ref = ref [] in
+  List.iter
+    (fun (p : plugin) ->
+      match Apollo.driver_info registry p.info.name with
+      | None ->
+          bad := p.info.name :: !bad;
+          Printf.eprintf
+            "warning: plugin '%s': descriptor not loadable at runtime \
+             (missing or invalid .so at %s); driver excluded\n%!"
+            p.info.name p.plugin_path
+      | Some d ->
+          if not (driver_matches_manifest p d) then (
+            bad := p.info.name :: !bad;
+            Printf.eprintf
+              "warning: plugin '%s': descriptor disagrees with manifest \
+               %s; driver excluded\n%!"
+              p.info.name p.folder))
+    plugins;
+  Apollo.registry_free registry;
+  {
+    ctx with
+    Sun_check.drivers =
+      List.filter
+        (fun (di : Sun_check.driver_info) -> not (List.mem di.name !bad))
+        ctx.Sun_check.drivers;
+  }

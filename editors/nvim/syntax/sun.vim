@@ -4,11 +4,14 @@ if exists("b:current_syntax")
   finish
 endif
 
+" Keywords are case-insensitive (spec Q3).
+syn case ignore
+
 " Punctuation: [ ] , = :
 syn match sunPunctuation "[][=,:]"
 
 " Identifiers: device, colour, and group names.
-syn match sunIdentifier "\<[A-Za-z_][A-Za-z0-9_]*\>"
+syn match sunIdentifier "\<[A-Za-z0-9_.\-]\+"
 
 " Integers, then durations (more specific, defined later so it wins
 " at the same start position; the unit is a contained match).

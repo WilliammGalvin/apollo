@@ -33,75 +33,6 @@ let json_escape s =
 let discover_all () =
   Sun_plugins.discover (Sun_plugins.default_plugin_dirs ())
 
-let load_registry_for plugins =
-  let registry = Apollo.registry_new () in
-  List.iter
-    (fun (p : Sun_plugins.plugin) ->
-      match Apollo.load_plugin registry p.plugin_path with
-      | Ok () -> ()
-      | Error _ ->
-          (match
-             Sun_plugins.upward_find ("build/lib/drivers/" ^ p.info.name)
-           with
-          | Some dir -> ignore (Apollo.load_directory registry dir)
-          | None -> ()))
-    plugins;
-  registry
-
-let driver_matches_manifest (p : Sun_plugins.plugin)
-    (d : Apollo.driver_descriptor) =
-  let m = Option.get p.manifest in
-  let manifest_caps =
-    List.map
-      (fun (c : Sun_check.capability) -> (c.id, c.args, c.settle_ms))
-      m.capabilities
-  in
-  let port_ok =
-    match (m.default_port, d.d_default_port) with
-    | None, None -> true
-    | Some a, Some b -> a = b
-    | _ -> false
-  in
-  String.equal d.d_name m.driver_name
-  && String.equal d.d_endpoint_kind m.endpoint_kind
-  && port_ok
-  && String.equal d.d_threading (Sun_plugins.threading_to_string m.threading)
-  && d.d_capabilities = manifest_caps
-
-(** Runtime re-validation (spec section 9): compare each loaded
-    descriptor against its manifest; mismatched plugins are dropped
-    from the context (previous [verify] results are never trusted).
-    A scene referencing a dropped driver then fails in the checker,
-    which runs before any device is contacted. *)
-let filter_runtime_mismatches ctx plugins =
-  let registry = load_registry_for plugins in
-  let bad : string list ref = ref [] in
-  List.iter
-    (fun (p : Sun_plugins.plugin) ->
-      match Apollo.driver_info registry p.info.name with
-      | None ->
-          bad := p.info.name :: !bad;
-          Printf.eprintf
-            "warning: plugin '%s': descriptor not loadable at runtime \
-             (missing or invalid .so at %s); driver excluded\n%!"
-            p.info.name p.plugin_path
-      | Some d ->
-          if not (driver_matches_manifest p d) then (
-            bad := p.info.name :: !bad;
-            Printf.eprintf
-              "warning: plugin '%s': descriptor disagrees with manifest \
-               %s; driver excluded\n%!"
-              p.info.name p.folder))
-    plugins;
-  Apollo.registry_free registry;
-  {
-    ctx with
-    Sun_check.drivers =
-      List.filter
-        (fun (di : Sun_check.driver_info) -> not (List.mem di.name !bad))
-        ctx.Sun_check.drivers;
-  }
-
 let run_scene file =
   let src =
     try In_channel.with_open_text file In_channel.input_all with
@@ -127,7 +58,7 @@ let run_scene file =
       Printf.eprintf "warning: %s: %s\n%!" folder msg)
     errs;
   (* runtime enforcement: descriptor must agree with manifest *)
-  let ctx = filter_runtime_mismatches ctx0 plugins in
+  let ctx = Sun_plugins.filter_runtime_mismatches ctx0 plugins in
   (match Sun_check.check_program ctx program with
   | [] -> ()
   | diags ->
@@ -555,10 +486,10 @@ let devices_add name rest =
       devices_fail
         (Printf.sprintf "unknown driver '%s' (no discovered plugin)" driver_name)
   | Some p -> (
-      let registry = load_registry_for [ p ] in
+      let registry = Sun_plugins.load_registry_for [ p ] in
       let matches =
         match Apollo.driver_info registry p.info.name with
-        | Some d -> driver_matches_manifest p d
+        | Some d -> Sun_plugins.driver_matches_manifest p d
         | None -> false
       in
       Apollo.registry_free registry;
@@ -674,7 +605,7 @@ let devices_discover driver_filter json =
               plugins) ->
       devices_fail (Printf.sprintf "unknown driver '%s'" wanted)
   | _ -> ());
-  let registry = load_registry_for selected in
+  let registry = Sun_plugins.load_registry_for selected in
   let items = ref [] in
   let unsupported = ref [] in
   List.iter

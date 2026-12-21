@@ -14,14 +14,14 @@
     ["[", "]"],
     ["\"", "\""]
   ],
-  "wordPattern": "[A-Za-z_][A-Za-z0-9_]*",
+  "wordPattern": "[A-Za-z0-9_.\\-]+",
   "indentationRules": {
-    "increaseIndentPattern": "^\\s*(start\\s*:|loop\\s+(\\d+|inf)\\s*:)",
+    "increaseIndentPattern": "^\\s*(?i)(start\\s*:|loop\\s+(\\d+|inf)\\s*:|parallel\\s*:)",
     "decreaseIndentPattern": "^\\s*$"
   },
   "onEnterRules": [
     {
-      "beforeText": "^\\s*(start\\s*:|loop\\s+(\\d+|inf)\\s*:).*",
+      "beforeText": "^\\s*(?i)(start\\s*:|loop\\s+(\\d+|inf)\\s*:|parallel\\s*:).*",
       "action": {
         "indent": "indent"
       }

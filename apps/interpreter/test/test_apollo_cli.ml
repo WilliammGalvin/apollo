@@ -186,12 +186,15 @@ let () =
                let prefix =
                  Filename.concat (Filename.temp_dir "" "") "apollo-prefix-test"
                in
-               let _iout, _ist =
+               let iout, ist =
                  run_cmd
-                   (Printf.sprintf "cmake --install %s --prefix %s >/dev/null 2>&1"
+                   (Printf.sprintf "cmake --install %s --prefix %s 2>&1"
                       build_dir prefix)
                in
                let prefixed_bin = Filename.concat prefix "bin/apollo" in
+               check "cmake --install succeeds" (exit_ok ist);
+               (if not (exit_ok ist) then
+                 Printf.eprintf "cmake install output:\n%s\n%!" iout);
                check "install prefix contains bin/apollo"
                  (Sys.file_exists prefixed_bin);
                Unix.putenv "APOLLO_PLUGIN_PATH" "";

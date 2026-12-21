@@ -40,6 +40,56 @@ let lsp_range (r : Sun_parser.Ast.range) =
                     ("character", Num (string_of_int r.end_col)) ]);
     ]
 
+(* LSP positions are UTF-16 code units; AST ranges are byte columns.
+   Convert per line, decoding UTF-8. *)
+let utf8_step s i =
+  let b = Char.code s.[i] in
+  if b < 0x80 then (1, 1)
+  else if b >= 0xf0 then (4, 2)
+  else if b >= 0xe0 then (3, 1)
+  else if b >= 0xc0 then (2, 1)
+  else (1, 1)
+
+let utf16_units_of_byte_col line byte_col =
+  let n = min byte_col (String.length line) in
+  let rec loop i acc =
+    if i >= n then acc
+    else
+      let step, units = utf8_step line i in
+      loop (min n (i + step)) (acc + units)
+  in
+  loop 0 0
+
+let byte_col_of_utf16_units line units =
+  let n = String.length line in
+  let rec loop i acc =
+    if acc >= units || i >= n then i
+    else
+      let step, u = utf8_step line i in
+      loop (min n (i + step)) (acc + u)
+  in
+  loop 0 0
+
+let line_text_at text line0 =
+  let lines = String.split_on_char '\n' text in
+  if line0 >= 0 && line0 < List.length lines then List.nth lines line0 else ""
+
+let lsp_range_in text (r : Sun_parser.Ast.range) =
+  let line n = max 0 (n - 1) in
+  let col line1 byte_col =
+    utf16_units_of_byte_col (line_text_at text (line1 - 1)) byte_col
+  in
+  obj
+    [
+      ("start", obj [ ("line", Num (string_of_int (line r.start_line)));
+                      ("character", Num (string_of_int (col r.start_line r.start_col))) ]);
+      ("end", obj [ ("line", Num (string_of_int (line r.end_line)));
+                    ("character", Num (string_of_int (col r.end_line r.end_col))) ]);
+    ]
+
+let byte_position_in text line1 utf16_col =
+  byte_col_of_utf16_units (line_text_at text (line1 - 1)) utf16_col
+
 let diagnostic_json range message =
   obj
     [
@@ -76,10 +126,19 @@ let diagnostics_for_text uri text =
       in
       [ diagnostic_json (lsp_range fallback) message ]
   | Ok program ->
+      (* Same context builder as [apollo run]: discovery plus runtime
+         descriptor revalidation, so the editor rejects exactly what
+         the interpreter rejects. Discovery errors surface here too. *)
+      let ctx0, plugins, _disc_errs =
+        Sun_plugins.load_context_with_plugins ()
+      in
+      let ctx = Sun_plugins.filter_runtime_mismatches ctx0 plugins in
+      (* Unrelated broken plugin folders do not fail this pass: the
+         checker itself names a driver the program actually uses. *)
       List.map
         (fun (d : Sun_check.diagnostic) ->
-          diagnostic_json (lsp_range d.range) d.message)
-        (Sun_check.check_program (fst (Sun_plugins.load_context ())) program)
+          diagnostic_json (lsp_range_in text d.range) d.message)
+        (Sun_check.check_program ctx program)
 
 let text_document field_name params =
   match field "textDocument" params with
@@ -224,14 +283,15 @@ let hover_result t params =
   match (uri_of params, position_of params) with
   | Some uri, Some (line, col) -> (
       match doc_program t uri with
-      | Some (prog, _) -> (
-          match occurrence_at prog line col with
+      | Some (prog, text) -> (
+          let byte_col = byte_position_in text line col in
+          match occurrence_at prog line byte_col with
           | Some occ ->
               obj
                 [
                   ( "contents",
                     obj [ ("kind", Str "plaintext"); ("value", Str occ.hover_text) ] );
-                  ("range", lsp_range occ.occ_range);
+                  ("range", lsp_range_in text occ.occ_range);
                 ]
           | None -> Null)
       | None -> Null)
@@ -241,16 +301,17 @@ let definition_result t params =
   match (uri_of params, position_of params) with
   | Some uri, Some (line, col) -> (
       match doc_program t uri with
-      | Some (prog, _) -> (
-          match occurrence_at prog line col with
+      | Some (prog, text) -> (
+          let byte_col = byte_position_in text line col in
+          match occurrence_at prog line byte_col with
           | Some occ ->
-              obj [ ("uri", Str uri); ("range", lsp_range occ.decl_range) ]
+              obj [ ("uri", Str uri); ("range", lsp_range_in text occ.decl_range) ]
           | None -> Null)
       | None -> Null)
   | _ -> Null
 
 (* SymbolKind: Variable=13, Constant=14, Array=18. *)
-let document_symbols prog =
+let document_symbols text prog =
   let open Sun_parser.Ast in
   let device_sym (d : device) =
     obj
@@ -258,8 +319,8 @@ let document_symbols prog =
         ("name", Str d.name);
         ("kind", Num "13");
         ("detail", Str (device_hover d));
-        ("range", lsp_range d.range);
-        ("selectionRange", lsp_range d.name_range);
+        ("range", lsp_range_in text d.range);
+        ("selectionRange", lsp_range_in text d.name_range);
       ]
   in
   let colour_sym (c : colour) =
@@ -268,8 +329,8 @@ let document_symbols prog =
         ("name", Str c.name);
         ("kind", Num "14");
         ("detail", Str (colour_hover c));
-        ("range", lsp_range c.range);
-        ("selectionRange", lsp_range c.name_range);
+        ("range", lsp_range_in text c.range);
+        ("selectionRange", lsp_range_in text c.name_range);
       ]
   in
   let group_sym (g : group) =
@@ -278,8 +339,8 @@ let document_symbols prog =
         ("name", Str g.name);
         ("kind", Num "18");
         ("detail", Str (group_hover g));
-        ("range", lsp_range g.range);
-        ("selectionRange", lsp_range g.name_range);
+        ("range", lsp_range_in text g.range);
+        ("selectionRange", lsp_range_in text g.name_range);
       ]
   in
   let key (r : range) = (r.start_line, r.start_col) in
@@ -296,7 +357,7 @@ let document_symbol_result t params =
   match uri_of params with
   | Some uri -> (
       match doc_program t uri with
-      | Some (prog, _) -> Arr (document_symbols prog)
+      | Some (prog, text) -> Arr (document_symbols text prog)
       | None -> Arr [])
   | None -> Arr []
 
@@ -306,7 +367,7 @@ let completion_item label kind detail =
 
 let directive_items =
   [
-    completion_item "@device" 14 "device declaration: @device Name, or @device Name using \"driver\" [address \"host\"]";
+    completion_item "@device" 14 "device declaration: @device Name, or @device Name using \"driver\" [address \"host\" | id \"...\"] [port N] [settle D]";
     completion_item "@color" 14 "colour declaration: @color name = rgb r g b";
     completion_item "@group" 14 "group declaration: @group name = [A, B]";
   ]
@@ -333,15 +394,17 @@ let word_items (prog : Sun_parser.Ast.program) =
   (device_items, group_items, colour_items)
 
 let split_words s =
-  String.split_on_char ' ' s
-  |> List.filter (fun w -> w <> "" && w <> "\t")
+  String.split_on_char ' '
+    (String.map (fun c -> if c = '\t' then ' ' else c) s)
+  |> List.filter (fun w -> w <> "")
   |> List.map String.trim
 
-let completions_at prog_opt text (line0, col0) =
+let completions_at prog_opt text (line0, col0_utf16) =
   let lines = String.split_on_char '\n' text in
   let line_text =
     if line0 >= 0 && line0 < List.length lines then List.nth lines line0 else ""
   in
+  let col0 = byte_col_of_utf16_units line_text (max 0 col0_utf16) in
   let prefix_len = min col0 (String.length line_text) in
   let prefix = String.sub line_text 0 prefix_len in
   let trimmed = String.trim prefix in
@@ -353,7 +416,8 @@ let completions_at prog_opt text (line0, col0) =
   let in_start_block =
     let rec find li = function
       | [] -> false
-      | l :: _ when String.trim l = "start:" -> line0 > li
+      | l :: _ when String.lowercase_ascii (String.trim l) = "start:" ->
+          line0 > li
       | _ :: rest -> find (li + 1) rest
     in
     find 0 lines
@@ -363,7 +427,9 @@ let completions_at prog_opt text (line0, col0) =
     | Some prog -> word_items prog
     | None -> ([], [], [])
   in
-  let toks = split_words trimmed in
+  let toks =
+    split_words trimmed |> List.map String.lowercase_ascii
+  in
   let ends_with_space =
     prefix_len > 0 && (prefix.[prefix_len - 1] = ' ' || prefix.[prefix_len - 1] = '\t')
   in
@@ -380,13 +446,17 @@ let completions_at prog_opt text (line0, col0) =
     else if after_hsv then colour_items
     else
       match toks with
-      | [] -> device_items @ group_items @ keyword_items [ "wait"; "log"; "loop" ]
+      | [] ->
+          device_items @ group_items
+          @ keyword_items [ "wait"; "log"; "loop"; "parallel" ]
       | [ _ ] ->
-          (* Statement start: a partial target name, or wait/log/loop. *)
-          device_items @ group_items @ keyword_items [ "wait"; "log"; "loop" ]
+          (* Statement start: a partial target name, or a keyword. *)
+          device_items @ group_items
+          @ keyword_items [ "wait"; "log"; "loop"; "parallel" ]
       | "wait" :: _ -> keyword_items [ "500ms"; "0s"; "1m" ]
       | "loop" :: _ -> keyword_items [ "inf"; "3" ]
       | "log" :: _ -> []
+      | "parallel" :: _ -> device_items @ group_items
       | _uncertain_target :: _ ->
           keyword_items [ "on"; "off"; "brightness"; "hsv"; "temp" ]
   in
@@ -442,7 +512,7 @@ let changed_text_of params =
 
 (** Handle one decoded message. Returns [(responses, exit_code)] where
     [exit_code] is [Some n] only for the [exit] notification. *)
-let rec handle t msg =
+let rec handle_inner t msg =
   let id = field "id" msg in
   let method_ =
     match field "method" msg with Some (Str m) -> Some m | _ -> None
@@ -534,20 +604,46 @@ and msg_params msg =
   (* [params] defaults to an empty object when absent/null. *)
   match field "params" msg with Some (Obj _ as p) -> p | _ -> Obj []
 
+(** Dispatch guard: a handler fault (e.g. an unhandled AST form in
+    hover/definition) becomes a JSON-RPC internal error, never a
+    dead server process. *)
+let handle t msg =
+  try handle_inner t msg with exn ->
+    let message = Printexc.to_string exn in
+    (match field "id" msg with
+    | Some id ->
+        ([ error_response id (-32603) ("Internal error: " ^ message) ], None)
+    | None -> ([], None))
+
 (** Stdio loop: read framed messages until [exit] or EOF. EOF (e.g. the
     manual printf smoke pipe closing stdin) terminates with 0; the
     [exit] notification itself follows the LSP convention above. *)
 let run ic oc =
   let server = create () in
   let rec loop () =
-    match Protocol.read_message ic with
+    let payload_opt =
+      try Protocol.read_message ic with
+      | Failure msg ->
+          Printf.eprintf "sun-lsp: framing error: %s\n%!" msg;
+          exit 1
+      | End_of_file ->
+          Printf.eprintf "sun-lsp: truncated message at EOF\n%!";
+          exit 1
+    in
+    match payload_opt with
     | None -> 0
     | Some payload -> (
-        let msg =
-          try Protocol.parse_json payload
-          with Failure _ -> Protocol.Obj []
+        let msg_opt =
+          try Some (Protocol.parse_json payload) with Failure _ -> None
         in
-        let responses, exit_code = handle server msg in
+        match msg_opt with
+        | None ->
+            Protocol.write_message oc
+              (Protocol.to_string
+                 (error_response Null (-32700) "Parse error"));
+            loop ()
+        | Some msg ->
+            let responses, exit_code = handle server msg in
         List.iter
           (fun r -> Protocol.write_message oc (Protocol.to_string r))
           responses;
