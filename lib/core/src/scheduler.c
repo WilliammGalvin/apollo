@@ -116,10 +116,11 @@ static void cancel_queued_locked(apollo_scheduler_t *s, apollo_job_t *j) {
 
 static uint64_t gate_ready_at(dev_state_t *d) {
   if (!d->has_completion) return 0;
-  uint64_t settle = d->last_cap_settle_ms > d->device_settle_ms
-                        ? (uint64_t)d->last_cap_settle_ms
-                        : (uint64_t)d->device_settle_ms;
-  __uint128_t t = (__uint128_t)d->last_completion_ms + settle;
+  int settle = d->last_cap_settle_ms > d->device_settle_ms
+                   ? d->last_cap_settle_ms
+                   : d->device_settle_ms;
+  if (settle < 0) settle = 0;
+  __uint128_t t = (__uint128_t)d->last_completion_ms + (uint64_t)settle;
   return t > UINT64_MAX ? UINT64_MAX : (uint64_t)t;
 }
 
@@ -212,9 +213,13 @@ static void *worker_main(void *arg) {
     pthread_mutex_lock(&s->mu);
     uint64_t done_at = sched_now(s);
     d->running = 0;
-    d->has_completion = 1;
-    d->last_completion_ms = done_at;
-    d->last_cap_settle_ms = job->cap_settle_ms;
+    /* The settle gate arms only when the command completed; a job the
+     * core rejected (bad args/capability) never reached the device. */
+    if (res == APOLLO_OK) {
+      d->has_completion = 1;
+      d->last_completion_ms = done_at;
+      d->last_cap_settle_ms = job->cap_settle_ms;
+    }
     job_finish_locked(s, job, JOB_DONE, res);
     pthread_cond_broadcast(&s->cv);
     pthread_mutex_unlock(&s->mu);
@@ -258,8 +263,10 @@ static dev_state_t *dev_state_for(apollo_scheduler_t *s, apollo_device_t *dev) {
     if (d->device == dev) return d;
   const apollo_plugin_descriptor_t *drv = apollo_device_driver(dev);
   dev_state_t *d = calloc(1, sizeof(*d));
+  if (!d) return NULL;
   d->device = dev;
   d->driver_name = strdup(drv && drv->name ? drv->name : "");
+  if (!d->driver_name) { free(d); return NULL; }
   d->threading = drv ? drv->threading : APOLLO_THREADING_PER_DEVICE;
   d->device_settle_ms = apollo_device_settle_ms(dev);
   d->first_seen_seq = ++s->next_seq;
@@ -276,7 +283,7 @@ static dev_state_t *dev_state_for(apollo_scheduler_t *s, apollo_device_t *dev) {
 apollo_job_t *apollo_scheduler_submit(apollo_scheduler_t *s, apollo_device_t *d,
                                       const char *capability,
                                       const apollo_value_t *args, int argc) {
-  if (!s || !d || !capability || argc < 0) return NULL;
+  if (!s || !d || !capability || argc < 0 || (argc > 0 && !args)) return NULL;
   apollo_job_t *j = calloc(1, sizeof(*j));
   if (!j) return NULL;
   pthread_mutex_init(&j->mu, NULL);
@@ -287,9 +294,22 @@ apollo_job_t *apollo_scheduler_submit(apollo_scheduler_t *s, apollo_device_t *d,
   j->sched = s;
   j->capability = strdup(capability);
   j->argc = argc;
+  if (!j->capability) {
+    pthread_mutex_destroy(&j->mu);
+    pthread_cond_destroy(&j->cv);
+    free(j);
+    return NULL;
+  }
   if (argc > 0) {
     j->args = malloc(sizeof(apollo_value_t) * (size_t)argc);
-    if (args) memcpy(j->args, args, sizeof(apollo_value_t) * (size_t)argc);
+    if (!j->args) {
+      free(j->capability);
+      pthread_mutex_destroy(&j->mu);
+      pthread_cond_destroy(&j->cv);
+      free(j);
+      return NULL;
+    }
+    memcpy(j->args, args, sizeof(apollo_value_t) * (size_t)argc);
   }
   const apollo_capability_t *cap = apollo_device_find_capability(d, capability);
   j->cap_settle_ms = cap ? cap->settle_ms : 0;
@@ -305,6 +325,15 @@ apollo_job_t *apollo_scheduler_submit(apollo_scheduler_t *s, apollo_device_t *d,
     return j;
   }
   j->dev = dev_state_for(s, d);
+  if (!j->dev) {
+    pthread_mutex_unlock(&s->mu);
+    pthread_mutex_lock(&j->mu);
+    j->state = JOB_CANCELLED;
+    j->result = APOLLO_ERR_CANCELLED;
+    pthread_mutex_unlock(&j->mu);
+    job_unref(j); /* scheduler ref */
+    return j;
+  }
   /* FIFO append */
   j->next = NULL;
   if (j->dev->tail) j->dev->tail->next = j; else j->dev->head = j;
@@ -326,6 +355,12 @@ apollo_status_t apollo_job_await(apollo_job_t *j) {
 
 int apollo_job_cancel(apollo_job_t *j) {
   if (!j) return 0;
+  /* Terminal jobs (the only kind that can outlive their scheduler)
+   * are answered from the job's own mutex without touching sched. */
+  pthread_mutex_lock(&j->mu);
+  job_state_t pre = j->state;
+  pthread_mutex_unlock(&j->mu);
+  if (pre != JOB_QUEUED) return 0;
   apollo_scheduler_t *s = j->sched;
   pthread_mutex_lock(&s->mu);
   pthread_mutex_lock(&j->mu);
@@ -363,6 +398,14 @@ void apollo_scheduler_cancel_all(apollo_scheduler_t *s) {
       d->head = j->next;
       j->next = pending;
       pending = j;
+      /* Mark terminal while still holding s->mu, before the lock is
+       * ever dropped: a concurrent apollo_job_cancel then observes
+       * JOB_CANCELLED and cannot drop the scheduler ref a second time. */
+      pthread_mutex_lock(&j->mu);
+      j->state = JOB_CANCELLED;
+      j->result = APOLLO_ERR_CANCELLED;
+      pthread_cond_broadcast(&j->cv);
+      pthread_mutex_unlock(&j->mu);
     }
     d->tail = NULL;
   }
@@ -374,11 +417,7 @@ void apollo_scheduler_cancel_all(apollo_scheduler_t *s) {
     apollo_job_t *j = pending;
     pending = j->next;
     j->next = NULL;
-    pthread_mutex_lock(&s->mu);
-    job_finish_locked(s, j, JOB_CANCELLED, APOLLO_ERR_CANCELLED);
-    pthread_cond_broadcast(&s->cv);
-    pthread_mutex_unlock(&s->mu);
-    job_unref(j);
+    job_unref(j); /* scheduler ref; state was set terminal at detach */
   }
   pthread_mutex_lock(&s->mu);
   pthread_cond_broadcast(&s->cv);

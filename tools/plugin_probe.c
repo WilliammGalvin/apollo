@@ -15,11 +15,12 @@
 static char *read_file(const char *path) {
   FILE *f = fopen(path, "rb");
   if (!f) return NULL;
-  fseek(f, 0, SEEK_END);
+  if (fseek(f, 0, SEEK_END) != 0) { fclose(f); return NULL; }
   long n = ftell(f);
-  fseek(f, 0, SEEK_SET);
-  char *buf = malloc(n + 1);
-  if (fread(buf, 1, n, f) != (size_t)n) { fclose(f); free(buf); return NULL; }
+  if (n < 0 || fseek(f, 0, SEEK_SET) != 0) { fclose(f); return NULL; }
+  char *buf = malloc((size_t)n + 1);
+  if (!buf) { fclose(f); return NULL; }
+  if (n > 0 && fread(buf, 1, (size_t)n, f) != (size_t)n) { fclose(f); free(buf); return NULL; }
   buf[n] = '\0';
   fclose(f);
   return buf;
@@ -45,6 +46,7 @@ static int get_string(const char *key, const char *from, char *out, int out_sz) 
   int i = 0;
   while (*p && *p != '"' && i < out_sz - 1) out[i++] = *p++;
   out[i] = '\0';
+  if (*p != '"') return -1; /* truncated or unterminated string */
   return 0;
 }
 
@@ -75,7 +77,9 @@ typedef struct {
 
 static void json_escape_print(const char *s) {
   for (; *s; s++) {
+    unsigned char c = (unsigned char)*s;
     if (*s == '"' || *s == '\\') printf("\\%c", *s);
+    else if (c < 0x20) printf("\\u%04x", c);
     else putchar(*s);
   }
 }
@@ -103,11 +107,16 @@ int main(int argc, char **argv) {
 
   char exp_name[128] = "", exp_endpoint[128] = "", exp_threading_s[64] = "";
   int exp_port = 0;
-  get_string("name", json, exp_name, sizeof exp_name);
-  get_string("endpoint_kind", json, exp_endpoint, sizeof exp_endpoint);
-  get_string("threading", json, exp_threading_s, sizeof exp_threading_s);
-  get_int_after("default_port", json, &exp_port);
+  if (get_string("name", json, exp_name, sizeof exp_name) != 0)
+    ADD_ERR("manifest missing/invalid name");
+  if (get_string("endpoint_kind", json, exp_endpoint, sizeof exp_endpoint) != 0)
+    ADD_ERR("manifest missing/invalid endpoint_kind");
+  if (get_string("threading", json, exp_threading_s, sizeof exp_threading_s) != 0)
+    ADD_ERR("manifest missing/invalid threading");
+  if (get_int_after("default_port", json, &exp_port) != 0)
+    ADD_ERR("manifest missing/invalid default_port");
   int exp_threading = threading_from_string(exp_threading_s);
+  if (exp_threading < 0) ADD_ERR("manifest unknown threading '%s'", exp_threading_s);
 
   expected_cap_t exp_caps[MAX_CAPS];
   int exp_count = 0;
@@ -196,9 +205,15 @@ int main(int argc, char **argv) {
       ADD_ERR("default_port mismatch: descriptor %d manifest %d", d->default_port, exp_port);
     if (d->threading != exp_threading)
       ADD_ERR("threading mismatch: descriptor %d manifest '%s'", d->threading, exp_threading_s);
+    if (d->threading < 0 || d->threading > 2)
+      ADD_ERR("descriptor threading value %d out of range", d->threading);
     if ((int)d->capability_count != exp_count)
       ADD_ERR("capability_count mismatch: descriptor %zu manifest %d", d->capability_count, exp_count);
-    for (int i = 0; i < exp_count && i < (int)d->capability_count; i++) {
+    if (d->capability_count > MAX_CAPS)
+      ADD_ERR("descriptor capability_count %zu exceeds probe bound %d", d->capability_count, MAX_CAPS);
+    else if (d->capability_count > 0 && !d->capabilities)
+      ADD_ERR("descriptor capabilities is NULL with capability_count %zu", d->capability_count);
+    for (int i = 0; d->capabilities && d->capability_count <= MAX_CAPS && i < exp_count && i < (int)d->capability_count; i++) {
       const apollo_capability_t *c = &d->capabilities[i];
       expected_cap_t *ec = &exp_caps[i];
       if (!c->id || strcmp(c->id, ec->id) != 0) {
@@ -215,15 +230,33 @@ int main(int argc, char **argv) {
                   ec->id, a, c->args[a].min, c->args[a].max, ec->mins[a], ec->maxs[a]);
     }
     if (!d->create) ADD_ERR("descriptor create is NULL");
-    else {
+    else if (!d->capabilities && d->capability_count > 0) {
+      /* already reported above; never dereference NULL */
+    } else if (d->capability_count > MAX_CAPS) {
+      /* already reported above; never walk past the probe bound */
+    } else {
       apollo_connector_t *conn = d->create("probe", 0);
       if (!conn) ADD_ERR("create(probe) returned NULL");
       else {
         for (size_t i = 0; i < d->capability_count && probed_count < MAX_CAPS; i++) {
           const apollo_capability_t *c = &d->capabilities[i];
+          if (!c->id || !c->build || c->arg_count < 0 || c->arg_count > 3 ||
+              c->settle_ms < 0) {
+            ADD_ERR("capability %zu descriptor fields invalid", i);
+            continue;
+          }
+          int ranges_ok = 1;
+          for (int a = 0; a < c->arg_count; a++)
+            if (c->args[a].min > c->args[a].max) ranges_ok = 0;
+          if (!ranges_ok) {
+            ADD_ERR("capability %s has an empty arg range", c->id);
+            continue;
+          }
           apollo_value_t args[3];
           for (int a = 0; a < 3; a++)
-            args[a].integer = (c->args[a].min + c->args[a].max) / 2;
+            args[a].integer =
+                (int)((long long)c->args[a].min +
+                      ((long long)c->args[a].max - (long long)c->args[a].min) / 2);
           char bufbuf[512 + 16];
           memset(bufbuf + 512, 0xAA, 16);
           int r = c->build ? c->build(conn->ctx, args, c->arg_count, bufbuf, 512) : -1;

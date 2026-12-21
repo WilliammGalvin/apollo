@@ -4,7 +4,9 @@
  * use these helpers, but the core never depends on their layout. */
 
 #include <errno.h>
+#include <fcntl.h>
 #include <netdb.h>
+#include <poll.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -34,6 +36,7 @@ static inline void apollo_buf_init(apollo_buf_t *b, char *buf, int max_len) {
 /* Returns 0 on success, <0 on truncation. Buffer stays NUL-terminated
  * whenever max_len > 0. */
 static inline int apollo_buf_puts(apollo_buf_t *b, const char *s) {
+  if (!b || !s || !b->buf || b->max_len <= 0) return -1;
   int slen = (int)strlen(s);
   if (b->len + slen + 1 > b->max_len) {
     if (b->buf && b->max_len > 0) b->buf[b->max_len - 1] = '\0';
@@ -79,8 +82,42 @@ static inline int apollo_tcp_connect(const char *host, int port, int timeout_ms)
       struct timeval tv;
       tv.tv_sec = timeout_ms / 1000;
       tv.tv_usec = (timeout_ms % 1000) * 1000;
-      setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
-      setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
+      if (setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv) < 0 ||
+          setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv) < 0) {
+        close(fd);
+        fd = -1;
+        continue;
+      }
+      /* Socket timeouts do not bound connect(): use a non-blocking
+       * connect bounded by poll(), then restore blocking mode. */
+      int flags = fcntl(fd, F_GETFL, 0);
+      if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+        close(fd);
+        fd = -1;
+        continue;
+      }
+      int cr = connect(fd, rp->ai_addr, rp->ai_addrlen);
+      if (cr < 0 && errno == EINPROGRESS) {
+        struct pollfd pfd;
+        pfd.fd = fd;
+        pfd.events = POLLOUT;
+        pfd.revents = 0;
+        int pr = poll(&pfd, 1, timeout_ms);
+        int soerr = 0;
+        socklen_t slen = sizeof soerr;
+        if (pr > 0 && getsockopt(fd, SOL_SOCKET, SO_ERROR, &soerr, &slen) == 0 &&
+            soerr == 0)
+          cr = 0;
+        else {
+          errno = soerr ? soerr : ETIMEDOUT;
+          cr = -1;
+        }
+      }
+      fcntl(fd, F_SETFL, flags);
+      if (cr == 0) break;
+      close(fd);
+      fd = -1;
+      continue;
     }
     if (connect(fd, rp->ai_addr, rp->ai_addrlen) == 0) break;
     close(fd);
@@ -119,8 +156,8 @@ static inline int apollo_recv_exact(int fd, char *buf, int len) {
 }
 
 static inline int apollo_send_length_prefixed(int fd, const char *buf, int len) {
-  uint32_t net = 0;
-  net = (uint32_t)len;
+  if (len < 0 || (len > 0 && !buf)) return -1;
+  uint32_t net = (uint32_t)len;
   /* network byte order without extra headers beyond netdb/socket */
   unsigned char hdr[4] = {
       (unsigned char)((net >> 24) & 0xff), (unsigned char)((net >> 16) & 0xff),
@@ -132,11 +169,14 @@ static inline int apollo_send_length_prefixed(int fd, const char *buf, int len) 
 
 static inline int apollo_recv_length_prefixed(int fd, char *buf, int max_len,
                                               int *out_len) {
+  if (max_len < 0 || (max_len > 0 && !buf)) return -1;
   unsigned char hdr[4];
   if (apollo_recv_exact(fd, (char *)hdr, 4) < 0) return -1;
   uint32_t len = ((uint32_t)hdr[0] << 24) | ((uint32_t)hdr[1] << 16) |
                  ((uint32_t)hdr[2] << 8) | (uint32_t)hdr[3];
-  if ((int)len > max_len) return -1;
+  /* Compare in uint32_t: a peer-supplied length >= 2^31 must not wrap
+   * negative through an (int) cast and slip past the bound. */
+  if (len > (uint32_t)max_len) { errno = EMSGSIZE; return -1; }
   if (len > 0 && apollo_recv_exact(fd, buf, (int)len) < 0) return -1;
   if (out_len) *out_len = (int)len;
   return 0;

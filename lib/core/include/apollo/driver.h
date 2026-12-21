@@ -41,6 +41,10 @@ typedef enum {
   APOLLO_THREADING_PARALLEL = 2
 } apollo_threading_t;
 
+/* Ownership: create() returns a heap-allocated connector; the core
+ * calls destroy(ctx) (which frees ctx only) and then free()s the
+ * connector struct itself when the device closes. Never return a
+ * static or stack connector. */
 typedef struct apollo_connector {
   void *ctx;
   void (*destroy)(void *ctx);

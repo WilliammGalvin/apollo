@@ -6,6 +6,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 const char *fake_last_command(void);
 
@@ -45,6 +47,12 @@ int main(void) {
   assert(apollo_device_invoke(dev, "power", &bad, 1) == APOLLO_ERR_INVALID_ARG);
   assert(apollo_device_invoke(dev, "brightness", &on, 1) == APOLLO_ERR_UNSUPPORTED);
   assert(apollo_device_invoke(dev, "flaky", &on, 1) == APOLLO_ERR_TIMEOUT);
+  /* NULL args with argc > 0 and negative argc are rejected, not crashed */
+  assert(apollo_device_invoke(dev, "power", NULL, 1) == APOLLO_ERR_INVALID_ARG);
+  assert(apollo_device_invoke(dev, "power", &on, -1) == APOLLO_ERR_INVALID_ARG);
+  /* negative device settle is rejected at open */
+  apollo_device_t *neg = apollo_device_open(r, "fakeplug", "x", 0, -1, &st);
+  assert(neg == NULL && st == APOLLO_ERR_INVALID_ARG);
   apollo_device_t *nope = apollo_device_open(r, "nosuchdriver", "x", 0, 0, &st);
   assert(nope == NULL && st == APOLLO_ERR_UNSUPPORTED);
   apollo_device_close(dev);
@@ -114,6 +122,30 @@ int main(void) {
     assert(apollo_recv_length_prefixed(sv[1], lp, sizeof lp, &lp_len) == 0);
     assert(lp_len == 2 && strcmp(lp, "xy") == 0);
     close(sv[0]); close(sv[1]);
+    /* oversize peer length (>= 2^31) is rejected, never wraps negative */
+    int sv2[2]; assert(socketpair(AF_UNIX, SOCK_STREAM, 0, sv2) == 0);
+    unsigned char hdr[4] = {0xff, 0xff, 0xff, 0xff};
+    assert(apollo_send_all(sv2[0], (const char *)hdr, 4) == 0);
+    int bad_len = -99;
+    assert(apollo_recv_length_prefixed(sv2[1], lp, sizeof lp, &bad_len) < 0);
+    assert(bad_len == -99);
+    close(sv2[0]); close(sv2[1]);
+  }
+  {
+    /* load_directory reports failure when every .so in the dir is bad */
+    const char *dir = "build/badplug-dir";
+    mkdir(dir, 0755);
+    FILE *bf = fopen("build/badplug-dir/bad.so", "w");
+    assert(bf != NULL);
+    fputs("not a plugin", bf);
+    fclose(bf);
+    apollo_registry_t *r5 = apollo_registry_new();
+    assert(apollo_registry_load_directory(r5, dir) != APOLLO_OK);
+    assert(apollo_registry_driver_count(r5) == 0);
+    apollo_registry_free(r5);
+    remove("build/badplug-dir/bad.so");
+    /* rmdir via system() keeps the test free of extra headers */
+    assert(system("rmdir build/badplug-dir") == 0);
   }
   return 0;
 }

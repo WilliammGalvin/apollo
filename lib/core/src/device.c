@@ -18,13 +18,27 @@ apollo_device_t *apollo_device_open(apollo_registry_t *r, const char *driver,
     if (status) *status = APOLLO_ERR_UNSUPPORTED;
     return NULL;
   }
+  if (settle_ms < 0 || port < 0 || port > 65535) {
+    if (status) *status = APOLLO_ERR_INVALID_ARG;
+    return NULL;
+  }
   int use_port = port == 0 ? d->default_port : port;
   apollo_connector_t *c = d->create(address ? address : "", use_port);
-  if (!c) {
+  if (!c || !c->send_command) {
+    if (c) {
+      if (c->destroy) c->destroy(c->ctx);
+      free(c);
+    }
     if (status) *status = APOLLO_ERR_INVALID_PLUGIN;
     return NULL;
   }
   apollo_device_t *dev = calloc(1, sizeof(*dev));
+  if (!dev) {
+    if (c->destroy) c->destroy(c->ctx);
+    free(c);
+    if (status) *status = APOLLO_ERR_INVALID_PLUGIN;
+    return NULL;
+  }
   dev->driver = d;
   dev->connector = c;
   dev->settle_ms = settle_ms;
@@ -51,11 +65,9 @@ const apollo_capability_t *apollo_device_find_capability(apollo_device_t *d,
 
 apollo_status_t apollo_device_invoke(apollo_device_t *d, const char *capability,
                                      const apollo_value_t *args, int argc) {
-  if (!d || !capability) return APOLLO_ERR_INVALID_ARG;
-  const apollo_capability_t *cap = NULL;
-  for (size_t i = 0; i < d->driver->capability_count; i++)
-    if (strcmp(d->driver->capabilities[i].id, capability) == 0)
-      cap = &d->driver->capabilities[i];
+  if (!d || !capability || argc < 0 || (argc > 0 && !args))
+    return APOLLO_ERR_INVALID_ARG;
+  const apollo_capability_t *cap = apollo_device_find_capability(d, capability);
   if (!cap) return APOLLO_ERR_UNSUPPORTED;
   if (argc != cap->arg_count) return APOLLO_ERR_INVALID_ARG;
   for (int i = 0; i < argc; i++)
@@ -77,7 +89,8 @@ apollo_status_t apollo_device_discover(apollo_registry_t *r, const char *driver,
       driver ? apollo_registry_find_driver(r, driver) : NULL;
   if (!d) return APOLLO_ERR_UNSUPPORTED;
   if (!d->discover) return APOLLO_ERR_UNSUPPORTED;
-  return d->discover(sink, user) < 0 ? APOLLO_ERR_SEND : APOLLO_OK;
+  int ret = d->discover(sink, user);
+  return ret < 0 ? (apollo_status_t)ret : APOLLO_OK;
 }
 
 void apollo_device_close(apollo_device_t *d) {

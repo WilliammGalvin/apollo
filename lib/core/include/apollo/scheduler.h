@@ -11,7 +11,7 @@ extern "C" {
 typedef struct apollo_job apollo_job_t;
 typedef struct apollo_scheduler apollo_scheduler_t;
 typedef struct {
-  int worker_count;                    /* 0 = default min(4, devices) */
+  int worker_count;                    /* 0 = default 4 workers */
   uint64_t (*now_ms)(void *user);      /* NULL = monotonic real clock */
   void (*sleep_until_ms)(uint64_t t, void *user); /* NULL = real sleep */
   void *clock_user;
