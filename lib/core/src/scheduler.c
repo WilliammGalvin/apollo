@@ -353,6 +353,17 @@ apollo_status_t apollo_job_await(apollo_job_t *j) {
   return r;
 }
 
+int apollo_job_poll(apollo_job_t *j, apollo_status_t *result) {
+  if (!j) return 0;
+  pthread_mutex_lock(&j->mu);
+  job_state_t st = j->state;
+  apollo_status_t r = j->result;
+  pthread_mutex_unlock(&j->mu);
+  if (st == JOB_QUEUED || st == JOB_RUNNING) return 0;
+  if (result) *result = r;
+  return 1;
+}
+
 int apollo_job_cancel(apollo_job_t *j) {
   if (!j) return 0;
   /* Terminal jobs (the only kind that can outlive their scheduler)

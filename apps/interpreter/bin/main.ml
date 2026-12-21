@@ -22,6 +22,10 @@ let json_escape s =
       | '"' -> Buffer.add_string b "\\\""
       | '\\' -> Buffer.add_string b "\\\\"
       | '\n' -> Buffer.add_string b "\\n"
+      | '\r' -> Buffer.add_string b "\\r"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when c < ' ' ->
+          Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code c))
       | c -> Buffer.add_char b c)
     s;
   Buffer.contents b
@@ -191,7 +195,7 @@ let find_upward rel =
 
 let locate_probe () =
   match Sys.getenv_opt "APOLLO_PLUGIN_PROBE" with
-  | Some path -> Some path
+  | Some path -> if Sys.file_exists path then Some path else None
   | None ->
       let exe_dir = Filename.dirname Sys.executable_name in
       let candidates =
@@ -218,21 +222,51 @@ let rec run_probe helper so_path json_path =
        with _ -> exit 127)
   | pid ->
       Unix.close w_fd;
-      let ready, _, _ = Unix.select [ r_fd ] [] [] 5.0 in
-      if ready = [] then (
-        Unix.kill pid Sys.sigkill;
-        ignore (Unix.waitpid [] pid);
-        Unix.close r_fd;
-        (false, [ "probe timed out" ]))
+      (* Read one JSON line under a total 5s deadline: a probe that
+         writes a partial line and then hangs must not hang [verify].
+         The exit status is part of the verdict: a missing, crashing,
+         or malformed probe is invalid, never a pass. *)
+      let buf = Buffer.create 256 in
+      let chunk = Bytes.create 4096 in
+      let deadline = Unix.gettimeofday () +. 5.0 in
+      let timed_out = ref false in
+      let got_newline = ref false in
+      let rec loop () =
+        if not !got_newline then begin
+          let remaining = deadline -. Unix.gettimeofday () in
+          if remaining <= 0. then timed_out := true
+          else begin
+            let ready, _, _ = Unix.select [ r_fd ] [] [] remaining in
+            if ready = [] then timed_out := true
+            else begin
+              let n = Unix.read r_fd chunk 0 (Bytes.length chunk) in
+              if n = 0 then ()
+              else begin
+                Buffer.add_subbytes buf chunk 0 n;
+                if
+                  (let s = Buffer.contents buf in
+                   (try String.index s '\n' >= 0 with Not_found -> false))
+                then got_newline := true;
+                loop ()
+              end
+            end
+          end
+        end
+      in
+      loop ();
+      if !timed_out then Unix.kill pid Sys.sigkill;
+      let _wpid, status = Unix.waitpid [] pid in
+      Unix.close r_fd;
+      let line = Buffer.contents buf in
+      let exited_ok = status = Unix.WEXITED 0 in
+      let valid = exited_ok && contains_sub line "\"valid\":true" in
+      if valid then (true, extract_errors line)
+      else if !timed_out then (false, [ "probe timed out" ])
       else
-        let ic = Unix.in_channel_of_descr r_fd in
-        let line =
-          match In_channel.input_line ic with Some l -> l | None -> ""
-        in
-        In_channel.close ic;
-        ignore (Unix.waitpid [] pid);
-        let valid = contains_sub line "\"valid\":true" in
-        (valid, extract_errors line)
+        let errs = extract_errors line in
+        ( false,
+          if errs <> [] then errs
+          else [ "probe failed or reported invalid (no valid verdict)" ] )
 
 and contains_sub s sub =
   let n = String.length sub and h = String.length s in
@@ -255,7 +289,8 @@ and extract_errors line =
       in
       match String.index_opt rest ']' with
       | None -> []
-      | Some _rel ->
+      | Some rel ->
+          let rest = String.sub rest 0 rel in
           let inside =
             String.split_on_char ',' rest
             |> List.map String.trim
@@ -309,9 +344,11 @@ let plugins_verify json name_filter =
               let oc = Out_channel.open_text json_path in
               Out_channel.output_string oc (Sun_plugins.manifest_to_json m);
               Out_channel.close oc;
-              let _valid, perrs = run_probe helper p.plugin_path json_path in
+              let valid, perrs = run_probe helper p.plugin_path json_path in
               (try Sys.remove json_path with Sys_error _ -> ());
-              perrs
+              if valid && perrs = [] then []
+              else if perrs = [] then [ "probe reported invalid" ]
+              else perrs
         in
         (p.info.name, static_errors @ probe_errors))
       selected
@@ -327,6 +364,16 @@ let plugins_verify json name_filter =
     && scan_errors = []
   in
   if json then begin
+    let missing_items =
+      match name_filter with
+      | Some wanted when name_missing ->
+          [
+            Printf.sprintf
+              "{\"name\":\"%s\",\"valid\":false,\"errors\":[\"not found\"]}"
+              (json_escape wanted);
+          ]
+      | _ -> []
+    in
     let items =
       List.map
         (fun (nm, es) ->
@@ -336,6 +383,7 @@ let plugins_verify json name_filter =
             (String.concat ","
                (List.map (fun e -> "\"" ^ json_escape e ^ "\"") es)))
         results
+      @ missing_items
       @ List.map
           (fun (folder, msg) ->
             Printf.sprintf
@@ -396,6 +444,34 @@ let flag_value args flag =
 
 let has_flag args flag = List.exists (String.equal flag) args
 
+(** Validate subcommand flags strictly: known value flags take exactly
+    one non-flag value, unknown/duplicated/missing-value flags are
+    rejected ([None] -> caller prints usage, exit 2). *)
+let validate_flags value_flags bool_flags args =
+  let starts_with_dashes s =
+    String.length s >= 2 && s.[0] = '-' && s.[1] = '-'
+  in
+  let rec loop vals bools = function
+    | [] -> Some (vals, bools)
+    | a :: tl when List.mem a bool_flags -> loop vals (a :: bools) tl
+    | a :: b :: tl when List.mem a value_flags && not (starts_with_dashes b) ->
+        if List.mem_assoc a vals then None else loop ((a, b) :: vals) bools tl
+    | _ -> None
+  in
+  loop [] [] args
+
+let flag_or_none flag vals = List.assoc_opt flag vals
+
+let valid_device_name name =
+  let n = String.length name in
+  let ok_char c =
+    (c >= 'a' && c <= 'z')
+    || (c >= 'A' && c <= 'Z')
+    || (c >= '0' && c <= '9')
+    || c = '_' || c = '.' || c = '-'
+  in
+  n > 0 && name.[0] <> '-' && (let rec loop i = i >= n || (ok_char name.[i] && loop (i + 1)) in loop 0)
+
 let devices_fail msg =
   Printf.eprintf "apollo devices: %s\n%!" msg;
   exit 1
@@ -415,11 +491,24 @@ let entry_address (e : Sun_devices.entry) =
   match e.address with Some a -> Some a | None -> e.device_id
 
 let devices_add name rest =
-  let driver_s = flag_value rest "--driver" in
-  let host = flag_value rest "--host" in
-  let idv = flag_value rest "--id" in
-  let port_s = flag_value rest "--port" in
-  let settle_s = flag_value rest "--settle" in
+  if not (valid_device_name name) then begin
+    Printf.eprintf
+      "apollo devices: invalid device name '%s' (use letters, digits, \
+       '_', '.' or '-', not starting with '-')\n%!" name;
+    exit 2
+  end;
+  let vals =
+    match
+      validate_flags [ "--driver"; "--host"; "--id"; "--port"; "--settle" ] [] rest
+    with
+    | Some (vals, _bools) -> vals
+    | None -> usage ()
+  in
+  let driver_s = flag_or_none "--driver" vals in
+  let host = flag_or_none "--host" vals in
+  let idv = flag_or_none "--id" vals in
+  let port_s = flag_or_none "--port" vals in
+  let settle_s = flag_or_none "--settle" vals in
   let driver_name =
     match driver_s with
     | Some d -> d
@@ -441,8 +530,9 @@ let devices_add name rest =
         | Some ms -> ms
         | None -> devices_fail (Printf.sprintf "invalid --settle '%s'" v))
   in
-  (* validate driver exists and endpoint kind matches *)
-  let ctx, _errs = Sun_plugins.load_context () in
+  (* validate driver exists, matches its manifest at runtime, and
+     endpoint kind matches *)
+  let ctx, plugins, _errs = Sun_plugins.load_context_with_plugins () in
   let info =
     List.find_opt
       (fun (di : Sun_check.driver_info) -> String.equal di.name driver_name)
@@ -455,6 +545,27 @@ let devices_add name rest =
         devices_fail
           (Printf.sprintf "unknown driver '%s' (no discovered plugin)" driver_name)
   in
+  let plugin =
+    List.find_opt
+      (fun (p : Sun_plugins.plugin) -> String.equal p.info.name driver_name)
+      plugins
+  in
+  (match plugin with
+  | None ->
+      devices_fail
+        (Printf.sprintf "unknown driver '%s' (no discovered plugin)" driver_name)
+  | Some p -> (
+      let registry = load_registry_for [ p ] in
+      let matches =
+        match Apollo.driver_info registry p.info.name with
+        | Some d -> driver_matches_manifest p d
+        | None -> false
+      in
+      Apollo.registry_free registry;
+      if not matches then
+        devices_fail
+          (Printf.sprintf
+             "driver '%s' failed runtime descriptor validation" driver_name)));
   let address, device_id =
     match (host, idv, info.endpoint_kind) with
     | Some h, None, "tcp-host" -> (Some h, None)
@@ -582,16 +693,20 @@ let devices_discover driver_filter json =
               else
                 Printf.printf "%s %s %d\n%!" c.dsc_name c.dsc_address c.dsc_port)
             candidates
-      | Error _ ->
+      | Error msg ->
+          let is_unsupported = contains_sub msg "APOLLO_ERR_UNSUPPORTED" in
           unsupported := p.info.name :: !unsupported;
           if json then
             items :=
-              Printf.sprintf
-                "{\"driver\":\"%s\",\"error\":\"discovery not supported\"}"
+              Printf.sprintf "{\"driver\":\"%s\",\"error\":\"%s\"}"
                 (json_escape p.info.name)
+                (json_escape
+                   (if is_unsupported then "discovery not supported"
+                    else "discovery failed: " ^ msg))
               :: !items
-          else
-            Printf.printf "%s: discovery not supported\n%!" p.info.name)
+          else if is_unsupported then
+            Printf.printf "%s: discovery not supported\n%!" p.info.name
+          else Printf.printf "%s: discovery failed: %s\n%!" p.info.name msg)
     selected;
   Apollo.registry_free registry;
   ignore unsupported;
@@ -626,5 +741,9 @@ let () =
       if others <> [] then usage () else devices_list json
   | _prog :: "devices" :: "show" :: [ name ] -> devices_show name
   | _prog :: "devices" :: "discover" :: rest ->
-      devices_discover (flag_value rest "--driver") (has_flag rest "--json")
+      (match validate_flags [ "--driver" ] [ "--json" ] rest with
+      | None -> usage ()
+      | Some (vals, bools) ->
+          devices_discover (flag_or_none "--driver" vals)
+            (List.mem "--json" bools))
   | _ -> usage ()

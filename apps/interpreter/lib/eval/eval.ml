@@ -36,11 +36,17 @@ let load_plugins_into registry =
     (fun (p : Sun_plugins.plugin) ->
       match Apollo.load_plugin registry p.plugin_path with
       | Ok () -> ()
-      | Error _ ->
+      | Error msg ->
           (* Development fallback: CMake build-tree plugin directory. *)
-          (match Sun_plugins.upward_find ("build/lib/drivers/" ^ p.info.name) with
-          | Some dir -> ignore (Apollo.load_directory registry dir)
-          | None -> ()))
+          let loaded =
+            match Sun_plugins.upward_find ("build/lib/drivers/" ^ p.info.name) with
+            | Some dir -> Apollo.load_directory registry dir = Ok ()
+            | None -> false
+          in
+          if not loaded then
+            failwith
+              (Printf.sprintf "plugin '%s' (%s) failed to load: %s" p.info.name
+                 p.plugin_path msg))
     plugins
 
 let create_env () =
@@ -128,16 +134,56 @@ let expand_target env (t : target) =
     | Some members -> members
     | None -> failwith (Printf.sprintf "unknown device or group '%s'" t.name)
 
-(** Submit one device command to the scheduler and await it. Errors
-    name the device and abort (existing failure semantics). *)
+let contains_sub haystack needle =
+  let n = String.length needle and h = String.length haystack in
+  let rec loop i =
+    if i + n > h then false
+    else if String.sub haystack i n = needle then true
+    else loop (i + 1)
+  in
+  if n = 0 then true else loop 0
+
+(** Await one submitted job by polling, so the main thread keeps
+    running OCaml bytecode and the SIGINT handler can actually run:
+    on interrupt, queued jobs are cancelled scheduler-wide, a running
+    job is awaited to completion, and [Interrupted] is raised. The
+    job is released exactly once on every path. Errors name the
+    device and abort (existing failure semantics). *)
+let await_command env device_name job =
+  let rec drain () =
+    match Apollo.poll_job job with
+    | Apollo.Done _ -> ()
+    | Apollo.Pending ->
+        Thread.delay 0.001;
+        drain ()
+  in
+  let rec loop () =
+    match Apollo.poll_job job with
+    | Apollo.Done (Ok ()) -> Apollo.release_job job
+    | Apollo.Done (Error msg) ->
+        Apollo.release_job job;
+        if
+          Atomic.get stopped && contains_sub msg "APOLLO_ERR_CANCELLED"
+        then raise Interrupted
+        else failwith (Printf.sprintf "device %s: %s" device_name msg)
+    | Apollo.Pending ->
+        (try check_stopped ()
+         with Interrupted ->
+           Apollo.cancel_all env.scheduler;
+           drain ();
+           Apollo.release_job job;
+           raise Interrupted);
+        Thread.delay 0.001;
+        loop ()
+  in
+  loop ()
+
+(** Submit one device command to the scheduler and await it. *)
 let run_command env device_name capability args =
   check_stopped ();
   let bulb = find_bulb env device_name in
   let job = Apollo.submit env.scheduler bulb ~capability args in
-  match Apollo.await_job job with
-  | Ok () -> ()
-  | Error msg ->
-      failwith (Printf.sprintf "device %s: %s" device_name msg)
+  await_command env device_name job
 
 (** Sequential context: group members submit+await one at a time in
     declaration order (Q8: abort on the first failing member).
@@ -156,14 +202,16 @@ let apply_command env ~in_parallel t capability args =
               ~capability args ))
         members
     in
-    List.iter
-      (fun (device_name, job) ->
-        match Apollo.await_job job with
-        | Ok () -> ()
-        | Error msg ->
-            Apollo.cancel_all env.scheduler;
-            failwith (Printf.sprintf "device %s: %s" device_name msg))
-      jobs)
+    let rec await_all = function
+      | [] -> ()
+      | (device_name, job) :: rest ->
+          (try await_command env device_name job with e ->
+           Apollo.cancel_all env.scheduler;
+           List.iter (fun (_n, j) -> Apollo.release_job j) rest;
+           raise e);
+          await_all rest
+    in
+    await_all jobs)
   else
     List.iter (fun device_name -> run_command env device_name capability args) members
 
@@ -221,17 +269,35 @@ let rec eval_expr env ~in_parallel = function
          ran sequentially before [start:]). *)
       let n = List.length branches in
       let results : exn option array = Array.make n None in
+      let done_flags = Array.init n (fun _ -> Atomic.make false) in
       let run_branch i branch =
-        try eval_expr env ~in_parallel:true branch
-        with e ->
-          results.(i) <- Some e;
-          Atomic.set stopped true;
-          Apollo.cancel_all env.scheduler
+        (try eval_expr env ~in_parallel:true branch
+         with e ->
+           results.(i) <- Some e;
+           Atomic.set stopped true;
+           Apollo.cancel_all env.scheduler);
+        Atomic.set done_flags.(i) true
       in
       let threads =
         List.mapi (fun i branch -> Thread.create (run_branch i) branch) branches
       in
-      List.iter Thread.join threads;
+      (* Poll-join instead of a bare [Thread.join]: the main thread
+         stays in bytecode, so a SIGINT handler can set [stopped] and
+         queued jobs get cancelled while branches wind down. *)
+      let join_one i t =
+        let cancelled = ref false in
+        let rec loop () =
+          if not (Atomic.get done_flags.(i)) then (
+            if Atomic.get stopped && not !cancelled then (
+              cancelled := true;
+              Apollo.cancel_all env.scheduler);
+            ignore (Unix.select [] [] [] 0.001);
+            loop ())
+        in
+        loop ();
+        Thread.join t
+      in
+      List.iteri join_one threads;
       let first_error =
         (* 0 = no result, 1 = Interrupted, 2 = a real error *)
         let kind_of = function
@@ -269,6 +335,8 @@ let eval_program (ctx : Sun_check.context) (prog : program) =
       None
     with e -> Some e
   in
-  current_scheduler := None;
   Apollo.scheduler_free env.scheduler;
+  current_scheduler := None;
+  Hashtbl.iter (fun _name bulb -> Apollo.close_device bulb) env.devices;
+  Apollo.registry_free env.registry;
   match outcome with None -> () | Some e -> raise e

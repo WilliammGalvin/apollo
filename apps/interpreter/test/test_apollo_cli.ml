@@ -86,6 +86,9 @@ let () =
 @threading serial
 @capability power 0 1 settle 0ms
 @capability flaky 0 1 settle 0ms
+@capability gate100 0 1 settle 100ms
+@capability gate800 0 1 settle 800ms
+@capability blocker 0 1 settle 0ms
 |}
       in
       let manifest_path = Filename.concat folder "driver.sun" in

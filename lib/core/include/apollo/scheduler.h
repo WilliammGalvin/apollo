@@ -21,6 +21,9 @@ apollo_scheduler_t *apollo_scheduler_new(apollo_registry_t *r,
 apollo_job_t *apollo_scheduler_submit(apollo_scheduler_t *s, apollo_device_t *d,
     const char *capability, const apollo_value_t *args, int argc);
 apollo_status_t apollo_job_await(apollo_job_t *j);   /* blocks caller thread */
+/* Non-blocking completion check: returns 1 when the job is terminal
+ * (result stored through [result] when non-NULL), 0 while pending. */
+int apollo_job_poll(apollo_job_t *j, apollo_status_t *result);
 int apollo_job_cancel(apollo_job_t *j);              /* 1 if was queued */
 void apollo_job_release(apollo_job_t *j);
 void apollo_scheduler_cancel_all(apollo_scheduler_t *s);

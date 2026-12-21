@@ -33,6 +33,10 @@ val open_device :
   settle_ms:int ->
   (device, string) result
 
+val close_device : device -> unit
+(** Run the driver connector's [destroy] and free the device. Call
+    after the scheduler is freed and all jobs are done. *)
+
 val invoke :
   device -> capability:string -> int list -> (unit, string) result
 
@@ -59,7 +63,22 @@ type job
 
 val scheduler_new : registry -> worker_count:int -> scheduler
 val submit : scheduler -> device -> capability:string -> int list -> job
+
+type poll_result = Pending | Done of (unit, string) result
+
+val poll_job : job -> poll_result
+(** Non-blocking completion check. Raises [Invalid_argument] if the
+    job was already awaited or released. Does not take ownership:
+    call [release_job] once [Done]. *)
+
 val await_job : job -> (unit, string) result
+(** Blocks until the job completes and releases it exactly once.
+    Raises [Invalid_argument] on a second await/release. *)
+
+val release_job : job -> unit
+(** Release the job without awaiting (cancelling it first if still
+    queued). Idempotent: later calls are no-ops. *)
+
 val cancel_job : job -> bool
 val cancel_all : scheduler -> unit
 val scheduler_free : scheduler -> unit

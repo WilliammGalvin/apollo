@@ -135,6 +135,7 @@ type scheduler = scheduler_struct structure ptr
 type job = {
   job_handle : job_struct structure ptr;
   job_capability : string;
+  job_taken : bool Atomic.t; (* set once, by await/release: ownership moved *)
 }
 
 let apollo_scheduler_new_fn =
@@ -148,6 +149,10 @@ let apollo_scheduler_submit_fn =
 
 let apollo_job_await_fn =
   foreign ~from:lib "apollo_job_await" (ptr _job_t @-> returning int)
+
+let apollo_job_poll_fn =
+  foreign ~from:lib "apollo_job_poll"
+    (ptr _job_t @-> ptr int @-> returning int)
 
 let apollo_job_cancel_fn =
   foreign ~from:lib "apollo_job_cancel" (ptr _job_t @-> returning int)
@@ -259,7 +264,15 @@ let open_device r ~driver ~address ~port ~settle_ms =
          (status_name !@status) !@status)
   else Ok dev
 
+let close_device dev = apollo_device_close_fn dev
+
+let args_out_of_int32_range args =
+  List.exists (fun v -> v > 2_147_483_647 || v < -2_147_483_648) args
+
 let invoke dev ~capability args =
+  if args_out_of_int32_range args then
+    Error "capability argument out of int32 range"
+  else
   let n = List.length args in
   let arr = allocate_n value_t ~count:(max 1 n) in
   List.iteri
@@ -302,6 +315,8 @@ let scheduler_new registry ~worker_count =
   s
 
 let submit scheduler dev ~capability args =
+  if args_out_of_int32_range args then
+    invalid_arg "apollo submit: capability argument out of int32 range";
   let n = List.length args in
   let arr = allocate_n value_t ~count:(max 1 n) in
   List.iteri
@@ -310,12 +325,39 @@ let submit scheduler dev ~capability args =
   let handle = apollo_scheduler_submit_fn scheduler dev capability arr n in
   if is_null handle then
     failwith (Printf.sprintf "apollo_scheduler_submit(%s) failed" capability);
-  { job_handle = handle; job_capability = capability }
+  {
+    job_handle = handle;
+    job_capability = capability;
+    job_taken = Atomic.make false;
+  }
+
+let take_job job what =
+  if Atomic.exchange job.job_taken true then
+    invalid_arg (Printf.sprintf "apollo %s: job already awaited or released" what)
+
+type poll_result = Pending | Done of (unit, string) result
+
+let poll_job job =
+  if Atomic.get job.job_taken then
+    invalid_arg "apollo poll_job: job already awaited or released";
+  let status = allocate int 0 in
+  if apollo_job_poll_fn job.job_handle status <> 0 then
+    Done
+      (match check_status "apollo_job_await" !@status with
+      | Ok () -> Ok ()
+      | Error msg ->
+          Error (Printf.sprintf "capability %s: %s" job.job_capability msg))
+  else Pending
+
+let release_job job =
+  if not (Atomic.exchange job.job_taken true) then
+    apollo_job_release_fn job.job_handle
 
 (** Blocks until the job completes, then releases it exactly once. The
     foreign await releases the OCaml runtime lock while in C, so other
     threads (branch threads) proceed concurrently. *)
 let await_job job =
+  take_job job "await_job";
   let status = apollo_job_await_fn job.job_handle in
   apollo_job_release_fn job.job_handle;
   match check_status "apollo_job_await" status with
@@ -323,7 +365,9 @@ let await_job job =
   | Error msg ->
       Error (Printf.sprintf "capability %s: %s" job.job_capability msg)
 
-let cancel_job job = apollo_job_cancel_fn job.job_handle <> 0
+let cancel_job job =
+  if Atomic.get job.job_taken then false
+  else apollo_job_cancel_fn job.job_handle <> 0
 
 let cancel_all scheduler = apollo_scheduler_cancel_all_fn scheduler
 
