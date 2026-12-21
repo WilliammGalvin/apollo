@@ -103,6 +103,16 @@ let parse_string src =
               let device_id = ref None in
               let port = ref None in
               let settle = ref 0 in
+              let seen_opts : (string, unit) Hashtbl.t = Hashtbl.create 4 in
+              let once kw tok =
+                if Hashtbl.mem seen_opts kw then begin
+                  err tok (Printf.sprintf "duplicate @device option '%s'" kw);
+                  false
+                end else begin
+                  Hashtbl.add seen_opts kw ();
+                  true
+                end
+              in
               let rec walk = function
                 | [] -> ()
                 | kw :: value :: tl -> (
@@ -110,11 +120,19 @@ let parse_string src =
                     (match k with
                     | "address" -> (
                         match value.kind with
-                        | `Str v -> address := Some v
+                        | `Str v ->
+                            if !device_id <> None then
+                              err value
+                                "@device takes either address or id, not both"
+                            else if once "address" kw then address := Some v
                         | _ -> err value "@device address requires a string")
                     | "id" -> (
                         match value.kind with
-                        | `Str v -> device_id := Some v
+                        | `Str v ->
+                            if !address <> None then
+                              err value
+                                "@device takes either address or id, not both"
+                            else if once "id" kw then device_id := Some v
                         | _ -> err value "@device id requires a string")
                     | "port" -> (
                         match value.kind with
@@ -123,11 +141,11 @@ let parse_string src =
                               err value
                                 (Printf.sprintf
                                    "@device port %d out of range 1-65535" n)
-                            else port := Some n
+                            else if once "port" kw then port := Some n
                         | _ -> err value "@device port requires an integer")
                     | "settle" -> (
                         match value.kind with
-                        | `Dur n -> settle := n
+                        | `Dur n -> if once "settle" kw then settle := n
                         | _ ->
                             err value
                               "@device settle requires a duration (e.g. 800ms)")

@@ -1,5 +1,5 @@
 (library
  (name sun_check)
- (libraries sun_parser)
+ (libraries sun_parser sun_color)
  (preprocess
   (pps ppx_deriving.show)))

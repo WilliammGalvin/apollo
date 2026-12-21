@@ -279,7 +279,7 @@ let () =
          (match prog.devices with
           | [ d ] ->
               d.ref_
-              = Inline { driver = "debug"; address = None; port = None }
+              = Inline { driver = "debug"; endpoint = None; port = None }
           | _ -> false)
    | None -> ());
   (match
@@ -293,11 +293,11 @@ let () =
           | [ a; b ] ->
               a.settle_ms = Some 800
               && (match a.ref_ with
-                  | Inline { address = Some "10.0.0.1"; port = Some 9999; _ } ->
+                  | Inline { endpoint = Some (Address "10.0.0.1"); port = Some 9999; _ } ->
                       true
                   | _ -> false)
               && (match b.ref_ with
-                  | Inline { address = Some "bridge/room"; _ } -> true
+                  | Inline { endpoint = Some (Id "bridge/room"); _ } -> true
                   | _ -> false)
           | _ -> false)
    | None -> ());

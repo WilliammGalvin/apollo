@@ -19,7 +19,7 @@ type driver_info = {
 type device_info = {
   name : string;
   driver : string;
-  address : string option;
+  endpoint : Ast.endpoint option;
   port : int option;
   settle_ms : int;
 }

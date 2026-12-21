@@ -42,7 +42,7 @@ let ctx : Sun_check.context =
         {
           Sun_check.name = "kitchen";
           driver = "debug";
-          address = None;
+          endpoint = None;
           port = None;
           settle_ms = 0;
         };

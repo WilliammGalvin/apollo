@@ -39,13 +39,17 @@ let range_of_offsets ~file src start_off end_off : range =
   let end_line, end_col = line_col_of_offset src end_off in
   { file; start_line; start_col; end_line; end_col }
 
+type endpoint =
+  | Address of string (* [address "..."] — tcp-host drivers *)
+  | Id of string (* [id "..."] — id drivers *)
+[@@deriving show]
+
 type device_ref =
   | Registered of string
       (* [@device NAME] — resolved against the registry (checker ctx) *)
   | Inline of {
       driver : string;
-      address : string option;
-      (* [address "..."] or [id "..."], both stored here *)
+      endpoint : endpoint option;
       port : int option;
     }
 [@@deriving show]

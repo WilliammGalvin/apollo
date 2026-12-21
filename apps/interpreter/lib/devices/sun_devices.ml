@@ -73,9 +73,40 @@ let rec mkdir_p dir =
     (try Unix.mkdir dir 0o755 with Unix.Unix_error (Unix.EEXIST, _, _) -> ())
   end
 
+let validate_entries entries =
+  let seen : (string, unit) Hashtbl.t = Hashtbl.create 16 in
+  let problem = ref None in
+  List.iter
+    (fun (e : entry) ->
+      if !problem = None then begin
+        if e.name = "" then problem := Some "device with empty name"
+        else if e.driver = "" then
+          problem :=
+            Some (Printf.sprintf "device '%s' has empty driver" e.name)
+        else if Hashtbl.mem seen e.name then
+          problem :=
+            Some (Printf.sprintf "duplicate device name '%s'" e.name)
+        else if e.address <> None && e.device_id <> None then
+          problem :=
+            Some
+              (Printf.sprintf
+                 "device '%s' sets both address and id (use one)" e.name)
+        else
+          (match e.port with
+          | Some p when p < 1 || p > 65535 ->
+              problem :=
+                Some (Printf.sprintf "device '%s' port out of range" e.name)
+          | _ -> Hashtbl.add seen e.name ())
+      end)
+    entries;
+  !problem
+
 let save_atomic path entries =
-  let existing = load path in
-  if existing.errors <> [] then
+  match validate_entries entries with
+  | Some msg -> Error msg
+  | None ->
+      let existing = load path in
+      if existing.errors <> [] then
     Error
       (Printf.sprintf
          "%s has parse errors; refusing to overwrite it (fix it by hand \
@@ -118,13 +149,18 @@ let default_path () =
 let to_device_infos (reg : registry) =
   List.map
     (fun (e : entry) ->
-      let address =
-        match e.address with Some a -> Some a | None -> e.device_id
+      let endpoint =
+        match e.address with
+        | Some a -> Some (Sun_parser.Ast.Address a)
+        | None -> (
+            match e.device_id with
+            | Some i -> Some (Sun_parser.Ast.Id i)
+            | None -> None)
       in
       {
         Sun_check.name = e.name;
         driver = e.driver;
-        address;
+        endpoint;
         port = e.port;
         settle_ms = e.settle_ms;
       })

@@ -19,7 +19,7 @@ type driver_info = {
 type device_info = {
   name : string;
   driver : string;
-  address : string option;
+  endpoint : Ast.endpoint option;
   port : int option;
   settle_ms : int;
 }
@@ -88,6 +88,44 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
         | Some di -> Some di.driver
         | None -> None)
   in
+  (* Endpoint kind must match the driver's manifest: [address] for
+     tcp-host, [id] for id drivers, neither for none drivers. An
+     unknown declared kind is itself an error. *)
+  let check_endpoint ~range driver_name (info : driver_info) endpoint =
+    match (info.endpoint_kind, endpoint) with
+    | "none", None -> ()
+    | "none", Some _ ->
+        err range
+          (Printf.sprintf
+             "driver '%s' has endpoint kind 'none' and takes no endpoint"
+             driver_name)
+    | "tcp-host", Some (Ast.Address _) -> ()
+    | "tcp-host", Some (Ast.Id _) ->
+        err range
+          (Printf.sprintf
+             "driver '%s' has endpoint kind 'tcp-host': use address, not id"
+             driver_name)
+    | "tcp-host", None ->
+        err range
+          (Printf.sprintf
+             "driver '%s' requires an address (endpoint kind 'tcp-host')"
+             driver_name)
+    | "id", Some (Ast.Id _) -> ()
+    | "id", Some (Ast.Address _) ->
+        err range
+          (Printf.sprintf
+             "driver '%s' has endpoint kind 'id': use id, not address"
+             driver_name)
+    | "id", None ->
+        err range
+          (Printf.sprintf
+             "driver '%s' requires an id (endpoint kind 'id')" driver_name)
+    | kind, _ ->
+        err range
+          (Printf.sprintf
+             "driver '%s' declares unknown endpoint kind '%s'" driver_name
+             kind)
+  in
   List.iter
     (fun (d : Ast.device) ->
       match d.ref_ with
@@ -113,8 +151,13 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
                        "registered device '%s' uses driver '%s' which is \
                         not available (missing or invalid plugin '%s')"
                        n di.driver di.driver)
-              | Some _ -> ()))
-      | Ast.Inline { driver; address; port } ->
+              | Some info ->
+                  check_endpoint ~range:d.range di.driver info di.endpoint;
+                  (match di.port with
+                  | Some p ->
+                      check_int_in_range ~what:"port" (p, d.range) 1 65535
+                  | None -> ())))
+      | Ast.Inline { driver; endpoint; port } ->
           (match ctx_device_of d.name with
           | Some _ ->
               err d.name_range
@@ -131,33 +174,7 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
               err
                 (Option.value ~default:d.range d.driver_range)
                 (Printf.sprintf "unknown driver '%s'" driver)
-          | Some info -> (
-              match info.endpoint_kind with
-              | "none" -> (
-                  match address with
-                  | Some _ ->
-                      err d.range
-                        (Printf.sprintf
-                           "driver '%s' has endpoint kind 'none' and \
-                            takes no address" driver)
-                  | None -> ())
-              | "tcp-host" -> (
-                  match address with
-                  | None ->
-                      err d.range
-                        (Printf.sprintf
-                           "driver '%s' requires an address (endpoint \
-                            kind 'tcp-host')" driver)
-                  | Some _ -> ())
-              | "id" -> (
-                  match address with
-                  | None ->
-                      err d.range
-                        (Printf.sprintf
-                           "driver '%s' requires an id (endpoint kind \
-                            'id')" driver)
-                  | Some _ -> ())
-              | _ -> ())))
+          | Some info -> check_endpoint ~range:d.range driver info endpoint))
     prog.devices;
   List.iter
     (fun (c : Ast.colour) ->
@@ -169,8 +186,14 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
     (fun (g : Ast.group) ->
       (if g.members = [] then
          err g.range (Printf.sprintf "group '%s' has no members" g.name));
+      let seen_members : (string, unit) Hashtbl.t = Hashtbl.create 8 in
       List.iter
         (fun (member, range) ->
+          if Hashtbl.mem seen_members member then
+            err range
+              (Printf.sprintf "duplicate member '%s' in group '%s'" member
+                 g.name)
+          else Hashtbl.add seen_members member ();
           if not (is_device member) then
             err range
               (Printf.sprintf "unknown device '%s' in group '%s'" member
@@ -233,7 +256,24 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
                          device_name
                          (Option.value ~default:"?" driver_name)
                          verb cap_id)
-                | Some cap -> validate_args whats cap.args args))))
+                | Some cap ->
+                    (* [args = []] only for an unknown named colour,
+                       already reported separately *)
+                    if
+                      args <> [] && List.length cap.args <> List.length args
+                    then
+                      err t.range
+                        (Printf.sprintf
+                           "device '%s' driver '%s' capability '%s' \
+                            declares %d argument range(s) but verb '%s' \
+                            supplies %d argument(s)"
+                           device_name
+                           (Option.value ~default:"?" driver_name)
+                           cap_id
+                           (List.length cap.args)
+                           verb
+                           (List.length args))
+                    else validate_args whats cap.args args))))
       (target_device_names t)
   in
   let check_target (t : Ast.target) =
@@ -250,11 +290,11 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
     | Ast.DeviceOn t ->
         check_target t;
         check_capability t ~verb:"on" ~cap_id:"power" ~whats:[ "power" ]
-          ~fallback:[ (0, 1) ] ~args:[]
+          ~fallback:[ (0, 1) ] ~args:[ (1, t.range) ]
     | Ast.DeviceOff t ->
         check_target t;
         check_capability t ~verb:"off" ~cap_id:"power" ~whats:[ "power" ]
-          ~fallback:[ (0, 1) ] ~args:[]
+          ~fallback:[ (0, 1) ] ~args:[ (0, t.range) ]
     | Ast.DeviceBrightness (t, v) ->
         check_target t;
         check_capability t ~verb:"brightness" ~cap_id:"brightness"
@@ -267,10 +307,24 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
           ~args:[ h; s; v ]
     | Ast.DeviceHsv (t, Ast.HsvNamed c) ->
         check_target t;
+        (* Convert the named colour now and range-check the result
+           against the driver's declared hsv ranges, exactly as a
+           numeric hsv command is checked. *)
+        let named_args =
+          match
+            List.find_opt
+              (fun (col : Ast.colour) -> String.equal col.name c.name)
+              prog.colours
+          with
+          | Some col ->
+              let h, s, v = Sun_color.rgb_to_hsv (col.r, col.g, col.b) in
+              [ (h, c.range); (s, c.range); (v, c.range) ]
+          | None -> []
+        in
         check_capability t ~verb:"hsv" ~cap_id:"hsv"
           ~whats:[ "hue"; "saturation"; "value" ]
           ~fallback:[ (0, 360); (0, 100); (0, 100) ]
-          ~args:[];
+          ~args:named_args;
         if not (Hashtbl.mem seen_colours c.name) then
           err c.range (Printf.sprintf "unknown colour '%s'" c.name)
     | Ast.DeviceTemp (t, v) ->

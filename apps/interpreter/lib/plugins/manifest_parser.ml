@@ -187,10 +187,8 @@ let parse src =
                 match t.kind with
                 | `Str s ->
                     if
-                      String.contains s '/' || String.contains s '\\'
-                      || String.contains s '.'
-                      && String.length s >= 2
-                      && String.sub s (String.length s - 2) 2 = ".."
+                      s = "" || s = "." || s = ".."
+                      || String.contains s '/' || String.contains s '\\'
                     then
                       err t "@plugin must name a file inside the plugin folder"
                     else set_once plugin dtok name s
@@ -208,14 +206,26 @@ let parse src =
             match args with
             | [ t ] -> (
                 match word_of t with
-                | Some w -> set_once endpoint dtok name w
+                | Some w ->
+                    let kind = String.lowercase_ascii w in
+                    if
+                      String.equal kind "none"
+                      || String.equal kind "tcp-host"
+                      || String.equal kind "id"
+                    then set_once endpoint dtok name kind
+                    else
+                      err t
+                        (Printf.sprintf
+                           "unknown @endpoint kind '%s' (want none, \
+                            tcp-host or id)" w)
                 | None -> err t "@endpoint requires a kind")
             | _ -> err dtok "@endpoint requires exactly one kind")
         | "default-port" -> (
             match args with
             | [ { kind = `Int n; _ } as t ] ->
-                if n < 0 || n > 65535 then
-                  err t (Printf.sprintf "@default-port %d out of range" n)
+                if n < 1 || n > 65535 then
+                  err t
+                    (Printf.sprintf "@default-port %d out of range 1-65535" n)
                 else set_once default_port dtok name n
             | _ -> err dtok "@default-port requires exactly one integer")
         | "threading" -> (

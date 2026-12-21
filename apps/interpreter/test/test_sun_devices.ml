@@ -64,7 +64,7 @@ let () =
      && (match loaded.entries with
          | [ e ] -> e.name = "kitchen_bulb" && e.settle_ms = 800
          | _ -> false));
-  check "to_device_infos maps id to address"
+  check "to_device_infos maps id to endpoint"
     (match
        Sun_devices.to_device_infos
          {
@@ -83,7 +83,7 @@ let () =
          }
      with
      | [ i ] ->
-         i.address = Some "bridge/room"
+         i.endpoint = Some (Sun_parser.Ast.Id "bridge/room")
          && i.port = Some 80 && i.settle_ms = 5
      | _ -> false);
   (* corruption guard: malformed existing file + save_atomic -> Error,

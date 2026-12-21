@@ -91,7 +91,7 @@ let resolve_device (ctx : Sun_check.context) (dev : device) :
       | None ->
           failwith
             (Printf.sprintf "device %s: unknown registered device '%s'" dev.name n))
-  | Inline { driver; address; port } -> (
+  | Inline { driver; endpoint; port } -> (
       match
         List.find_opt
           (fun (di : Sun_check.driver_info) -> String.equal di.name driver)
@@ -104,17 +104,23 @@ let resolve_device (ctx : Sun_check.context) (dev : device) :
             {
               Sun_check.name = dev.name;
               driver;
-              address;
+              endpoint;
               port;
               settle_ms = Option.value ~default:0 dev.settle_ms;
             })
 
 let init_device env ctx (dev : device) =
   let info = resolve_device ctx dev in
+  let address =
+    match info.endpoint with
+    | Some (Address a) -> Some a
+    | Some (Id i) -> Some i
+    | None -> None
+  in
   let bulb =
     match
       Apollo.open_device env.registry ~driver:info.driver
-        ~address:info.address ~port:info.port ~settle_ms:info.settle_ms
+        ~address ~port:info.port ~settle_ms:info.settle_ms
     with
     | Ok bulb -> bulb
     | Error msg ->

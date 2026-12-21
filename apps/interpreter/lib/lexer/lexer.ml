@@ -105,9 +105,19 @@ let tokenize ?(fname = "") src =
         List.iter (fun i -> if i > 0 then emit Parser.DEDENT) !indent_stack;
         emit Parser.EOF
     | '\n' -> line_start ()
+    | '\r', '\n' -> line_start ()
     | '%' ->
         skip_comment buf;
         line_start ()
+    (* Blank and comment-only lines never affect indentation, whatever
+       indent they carry (spec: blank lines are ignored everywhere). *)
+    | Plus (' ' | '\t'), '%' ->
+        skip_comment buf;
+        line_start ()
+    | Plus (' ' | '\t'), ('\n' | '\r') -> line_start ()
+    | Plus (' ' | '\t'), eof ->
+        List.iter (fun i -> if i > 0 then emit Parser.DEDENT) !indent_stack;
+        emit Parser.EOF
     | _ ->
         Sedlexing.rollback buf;
         let indent = measure_indent buf in

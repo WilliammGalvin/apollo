@@ -5,6 +5,9 @@
       | DeviceDecl of device
       | ColourDecl of colour
       | GroupDecl of group
+
+    let furthest_pos (a : Lexing.position) (b : Lexing.position) =
+      if (b.pos_lnum, b.pos_cnum) > (a.pos_lnum, a.pos_cnum) then b else a
 %}
 
 %token AT DEVICE COLOR GROUP LBRACKET RBRACKET COMMA COLON EQ
@@ -40,13 +43,16 @@ program:
 separators:
     | list(NEWLINE) { () }
 
+eol:
+    | NEWLINE+ { () }
+
 declaration:
     | d = device { d }
     | c = colour { c }
     | g = group { g }
 
 device:
-    | at = AT DEVICE name = IDENT separators
+    | at = AT DEVICE name = IDENT eol
         { DeviceDecl
             { name;
               name_range = range_of_positions $startpos(name) $endpos(name);
@@ -58,19 +64,23 @@ device:
         addr = inline_endpoint
         port = inline_port
         settle = inline_settle
-        separators
+        eol
         { DeviceDecl
             { name;
               name_range = range_of_positions $startpos(name) $endpos(name);
-              ref_ = Inline { driver = conn; address = addr; port };
+              ref_ = Inline { driver = conn; endpoint = addr; port };
               driver_range =
                 Some (range_of_positions $startpos(conn) $endpos(conn));
               settle_ms = settle;
-              range = range_of_positions $startpos(at) $endpos(conn) } }
+              range =
+                range_of_positions $startpos(at)
+                  (furthest_pos $endpos(conn)
+                     (furthest_pos $endpos(addr)
+                        (furthest_pos $endpos(port) $endpos(settle)))) } }
 
 inline_endpoint:
-    | ADDRESS a = STRING { Some a }
-    | ID i = STRING { Some i }
+    | ADDRESS a = STRING { Some (Address a) }
+    | ID i = STRING { Some (Id i) }
     | { None }
 
 inline_port:
@@ -83,7 +93,7 @@ inline_settle:
 
 colour:
     | at = AT COLOR name = IDENT EQ RGB
-        r = INT g = INT b = INT separators
+        r = INT g = INT b = INT eol
         { ColourDecl
             { name;
               name_range = range_of_positions $startpos(name) $endpos(name);
@@ -98,7 +108,7 @@ colour:
 group:
     | at = AT GROUP name = IDENT EQ lb = LBRACKET
         members = separated_nonempty_list(COMMA, group_member)
-        rb = RBRACKET separators
+        rb = RBRACKET eol
         { GroupDecl
             { name;
               name_range = range_of_positions $startpos(name) $endpos(name);

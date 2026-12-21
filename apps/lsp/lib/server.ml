@@ -102,14 +102,23 @@ let approx = "\xe2\x89\x88"
 
 let device_hover (d : Sun_parser.Ast.device) =
   match d.ref_ with
-  | Sun_parser.Ast.Inline { driver; address; port } -> (
-      match address with
-      | Some addr ->
+  | Sun_parser.Ast.Inline { driver; endpoint; port } -> (
+      let settle_s =
+        match d.settle_ms with
+        | Some ms -> Printf.sprintf ", settle %dms" ms
+        | None -> ""
+      in
+      match endpoint with
+      | Some (Sun_parser.Ast.Address addr) ->
           let port_s =
             match port with Some p -> string_of_int p | None -> "default"
           in
-          Printf.sprintf "%s %s %s:%s via %s" d.name em_dash addr port_s driver
-      | None -> Printf.sprintf "%s %s via %s" d.name em_dash driver)
+          Printf.sprintf "%s %s %s:%s via %s%s" d.name em_dash addr port_s
+            driver settle_s
+      | Some (Sun_parser.Ast.Id id) ->
+          Printf.sprintf "%s %s id %s via %s%s" d.name em_dash id driver
+            settle_s
+      | None -> Printf.sprintf "%s %s via %s%s" d.name em_dash driver settle_s)
   | Sun_parser.Ast.Registered n ->
       Printf.sprintf "%s %s registered device '%s'" d.name em_dash n
 

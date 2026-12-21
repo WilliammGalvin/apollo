@@ -64,7 +64,7 @@ let dev ?(port = 9999) ?(connector = "debug") name =
     name_range = r 1 0;
     ref_ =
       Inline
-        { driver = connector; address = Some "127.0.0.1"; port = Some port };
+        { driver = connector; endpoint = Some (Address "127.0.0.1"); port = Some port };
     driver_range = Some (r 1 30);
     settle_ms = None;
     range = r 1 0;
@@ -319,7 +319,7 @@ let () =
           {
             Sun_check.name = "kitchen";
             driver = "debug";
-            address = Some "127.0.0.1";
+            endpoint = Some (Address "127.0.0.1");
             port = Some 9999;
             settle_ms = 0;
           };
@@ -360,7 +360,7 @@ let () =
           {
             Sun_check.name = "kitchen";
             driver = "nosuchplug";
-            address = Some "127.0.0.1";
+            endpoint = Some (Address "127.0.0.1");
             port = None;
             settle_ms = 0;
           };
@@ -411,7 +411,7 @@ let () =
     {
       name = "A";
       name_range = r 1 0;
-      ref_ = Inline { driver = "debug"; address = None; port = None };
+      ref_ = Inline { driver = "debug"; endpoint = None; port = None };
       driver_range = Some (r 1 20);
       settle_ms = None;
       range = r 1 0;
@@ -427,13 +427,13 @@ let () =
       debug_no_addr with
       ref_ =
         Inline
-          { driver = "debug"; address = Some "127.0.0.1"; port = None };
+          { driver = "debug"; endpoint = Some (Address "127.0.0.1"); port = None };
     }
   in
   check "address on endpoint-none driver is an error"
     (has_error_ctx debug_none_ctx
        { (debug_prog [ DeviceOn (tgt "A") ]) with devices = [ debug_with_addr ] }
-       "takes no address");
+       "takes no endpoint");
   let tcp_ctx : Sun_check.context =
     {
       Sun_check.drivers =
@@ -451,7 +451,7 @@ let () =
   let kasa_no_addr =
     {
       debug_no_addr with
-      ref_ = Inline { driver = "kasa"; address = None; port = None };
+      ref_ = Inline { driver = "kasa"; endpoint = None; port = None };
     }
   in
   check "tcp-host inline without address is an error"
