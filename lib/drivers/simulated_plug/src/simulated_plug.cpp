@@ -20,23 +20,30 @@ void plug_destroy(void *ctx) { std::free(ctx); }
 
 int plug_send_command(void *ctxp, const char *cmd, char *response, int max_len) {
   PlugCtx *ctx = static_cast<PlugCtx *>(ctxp);
+  if (!cmd) return APOLLO_ERR_INVALID_ARG;
   if (const char *log = std::getenv("SIMPLUG_LOG")) {
-    if (std::FILE *f = std::fopen(log, "a")) {
-      struct timespec ts;
-      clock_gettime(CLOCK_MONOTONIC, &ts);
-      long long ms = (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
-      std::fprintf(f, "%lld %s %s\n", ms, ctx ? ctx->address : "", cmd);
-      std::fclose(f);
-    }
+    std::FILE *f = std::fopen(log, "a");
+    if (!f) return APOLLO_ERR_SEND;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    long long ms = (long long)ts.tv_sec * 1000LL + ts.tv_nsec / 1000000LL;
+    int w = std::fprintf(f, "%lld %s %s\n", ms, ctx ? ctx->address : "", cmd);
+    int cr = std::fclose(f);
+    if (w < 0 || cr != 0) return APOLLO_ERR_SEND;
   }
   if (response && max_len > 0) std::snprintf(response, max_len, "ok");
-  return 0;
+  return APOLLO_OK;
 }
 
 apollo_connector_t *plug_create(const char *address, int port) {
   PlugCtx *ctx = static_cast<PlugCtx *>(std::calloc(1, sizeof(PlugCtx)));
   if (!ctx) return nullptr;
-  if (address) std::snprintf(ctx->address, sizeof ctx->address, "%s", address);
+  if (address &&
+      std::snprintf(ctx->address, sizeof ctx->address, "%s", address) >=
+          (int)sizeof ctx->address) {
+    std::free(ctx);
+    return nullptr;
+  }
   ctx->port = port;
   apollo_connector_t *c =
       static_cast<apollo_connector_t *>(std::calloc(1, sizeof(*c)));

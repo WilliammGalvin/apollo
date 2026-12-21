@@ -10,16 +10,25 @@ static void debug_destroy(void *ctx) { free(ctx); }
 
 static int debug_send_command(void *ctx, const char *cmd, char *response, int max_len) {
   debug_ctx_t *c = ctx;
+  if (!cmd) return APOLLO_ERR_INVALID_ARG;
   printf("[DEBUG] %s:%d -> %s\n", c ? c->address : "", c ? c->port : 0, cmd);
+  fflush(stdout);
   if (response && max_len > 0) snprintf(response, max_len, "ok");
   return 0;
 }
 
 static apollo_connector_t *debug_create(const char *address, int port) {
   debug_ctx_t *ctx = calloc(1, sizeof(*ctx));
-  if (address) snprintf(ctx->address, sizeof ctx->address, "%s", address);
+  if (!ctx) return NULL;
+  if (address &&
+      snprintf(ctx->address, sizeof ctx->address, "%s", address) >=
+          (int)sizeof ctx->address) {
+    free(ctx);
+    return NULL;
+  }
   ctx->port = port;
   apollo_connector_t *c = calloc(1, sizeof(*c));
+  if (!c) { free(ctx); return NULL; }
   c->ctx = ctx;
   c->destroy = debug_destroy;
   c->send_command = debug_send_command;
@@ -53,7 +62,7 @@ static int build_color_temp(void *ctx, const apollo_value_t *args, int argc, cha
 
 static int debug_discover(apollo_discovery_sink sink, void *user) {
   if (!sink) return -1;
-  sink(user, "simulated-device", "127.0.0.1", 9999);
+  sink(user, "simulated-device", "127.0.0.1", 0);
   return 1;
 }
 

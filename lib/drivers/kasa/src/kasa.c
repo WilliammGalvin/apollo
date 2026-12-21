@@ -13,28 +13,41 @@ typedef struct { char address[256]; int port; } kasa_ctx_t;
 
 static void kasa_destroy(void *ctx) { free(ctx); }
 
+static int io_status(void) {
+  int e = errno;
+  /* SO_RCVTIMEO/SNDTIMEO expiry surfaces as EAGAIN on Linux. */
+  return (e == ETIMEDOUT || e == EAGAIN || e == EWOULDBLOCK)
+             ? APOLLO_ERR_TIMEOUT
+             : APOLLO_ERR_SEND;
+}
+
 static int kasa_send_command(void *ctx_, const char *cmd, char *response, int max_len) {
   kasa_ctx_t *ctx = ctx_;
+  if (!ctx || !cmd || !response || max_len <= 0) return APOLLO_ERR_INVALID_ARG;
   int fd = apollo_tcp_connect(ctx->address, ctx->port, 5000);
   if (fd < 0) return APOLLO_ERR_CONNECT;
   size_t cmd_len = strlen(cmd);
   char *encrypted = malloc(cmd_len ? cmd_len : 1);
+  if (!encrypted) { close(fd); return APOLLO_ERR_SEND; }
   kasa_encrypt(cmd, encrypted, cmd_len);
   int rc = APOLLO_OK;
   if (apollo_send_length_prefixed(fd, encrypted, (int)cmd_len) < 0)
-    rc = (errno == ETIMEDOUT) ? APOLLO_ERR_TIMEOUT : APOLLO_ERR_SEND;
+    rc = io_status();
   free(encrypted);
   if (rc != APOLLO_OK) { close(fd); return rc; }
 
   /* Receive length-prefixed response into a scratch buffer, decrypt,
    * then copy bounded into the caller's buffer. */
-  char *scratch = malloc(max_len > 0 ? max_len : 1);
+  char *scratch = malloc((size_t)max_len);
+  if (!scratch) { close(fd); return APOLLO_ERR_SEND; }
   int resp_len = 0;
   int rrc = apollo_recv_length_prefixed(fd, scratch, max_len, &resp_len);
+  int rstatus = rrc < 0 ? io_status() : APOLLO_OK; /* save errno before close() */
   close(fd);
-  if (rrc < 0) { free(scratch); return (errno == ETIMEDOUT) ? APOLLO_ERR_TIMEOUT : APOLLO_ERR_SEND; }
-  char *dec = malloc(resp_len ? resp_len : 1);
-  kasa_decrypt(scratch, dec, resp_len);
+  if (rrc < 0) { free(scratch); return rstatus; }
+  char *dec = malloc(resp_len ? (size_t)resp_len : 1);
+  if (!dec) { free(scratch); return APOLLO_ERR_SEND; }
+  kasa_decrypt(scratch, dec, (size_t)resp_len);
   free(scratch);
   int copy = resp_len < max_len - 1 ? resp_len : max_len - 1;
   if (copy < 0) copy = 0;
@@ -46,9 +59,16 @@ static int kasa_send_command(void *ctx_, const char *cmd, char *response, int ma
 
 static apollo_connector_t *kasa_create(const char *address, int port) {
   kasa_ctx_t *ctx = calloc(1, sizeof(*ctx));
-  if (address) snprintf(ctx->address, sizeof ctx->address, "%s", address);
+  if (!ctx) return NULL;
+  if (address &&
+      snprintf(ctx->address, sizeof ctx->address, "%s", address) >=
+          (int)sizeof ctx->address) {
+    free(ctx);
+    return NULL;
+  }
   ctx->port = port;
   apollo_connector_t *c = calloc(1, sizeof(*c));
+  if (!c) { free(ctx); return NULL; }
   c->ctx = ctx;
   c->destroy = kasa_destroy;
   c->send_command = kasa_send_command;
