@@ -7,39 +7,56 @@ VS Code extension, which uses numeric `1.0.0`.
 
 ## Unreleased
 
-### Removed
+### Added
 
-- Go HTTP server (`apps/server`), React dashboard (`apps/dashboard`),
-  and TypeScript client (`lib/typescript`), with their Makefile, CI,
-  and npm wiring (`make server`, Go/TypeScript test steps, root
-  `vercel.json`). Decisions Q12/Q13/Q15 are superseded; see
-  `docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.
+- Driver platform: external drivers are plugins — a `driver.sun`
+  manifest plus a shared library exporting `apollo_driver_entry`
+  (plugin ABI v1, `lib/core/include/apollo/driver.h`). The core loads
+  plugins with `dlopen` into a per-instance registry, validates every
+  invocation against the descriptor's capability ranges, and the
+  bundled Kasa, debug, and simulated-plug drivers ship as plugin
+  packages. See `docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.
+- One CLI, `apollo`: `apollo run <file.sun>`, `apollo plugins
+  list|verify`, and `apollo devices add|list|show|discover`. Devices
+  are registered once in `~/.config/apollo/devices.sun` and named in
+  scenes; `apollo plugins verify` statically checks manifests and
+  probes each plugin in a subprocess (`apollo-plugin-probe`).
+- C job scheduler in the core: per-device FIFO serialization,
+  round-robin fairness, settle gates, threading lanes, and
+  cancellation; Sun gains `parallel:` fork-join blocks. SIGINT
+  cancels queued jobs, awaits running ones, and exits 130.
+- Device declarations: `@device NAME` (registered) and
+  `@device NAME using "driver" [address|id ...] [port N] [settle D]`
+  (inline), with endpoint kinds and capability ranges checked against
+  each driver's manifest.
+- Installed layout: `bin/apollo`, `bin/sun-lsp`,
+  `libexec/apollo/apollo-plugin-probe`, SDK headers, and bundled
+  plugins under `share/apollo/plugins/`.
+- C test suites for the core, scheduler, and probe fixtures
+  (`ctest`), run by `make test` before the OCaml suites.
 
 ### Changed
 
-- Documentation site: the authored pages and the Sun spec now live in one
-  tree in `docs/` and are served by a single docs instance under `/docs/`
-  (spec at `/docs/sun-language`, replacing `/spec/sun-language`; the old
-  URL redirects). Page copy was rewritten: provenance disclaimers,
-  "go deeper" boilerplate, and inline decision labels were removed, and
-  terminology was unified. The spec keeps the same grammar, ranges, and
-  Q1–Q15 decisions.
-- Owner decisions Q1–Q15 settled (2026-12-19), recorded in the Sun spec:
-  colour temperature is now enforced as 1800–10000 in the Sun checker,
-  the Go server (`400` outside the range), the TypeScript client, and the
-  dashboard. Sun strings support backslash escapes (`\"`, `\\`, `\n`,
-  `\t`, `\r`) and are single-line; tabs indent Python-style (tabsize 8);
-  unrecognized characters are lexer errors instead of being skipped (no
-  negative literals); overflowing integer/duration literals are rejected.
-- The Sun grammar in `docs/sun-language.md` is now a two-level formal
-  grammar (lexical + EBNF syntactic) with explicit static constraints.
+- Documentation site: the authored pages and the Sun spec live in one
+  tree in `docs/` and are served by a single docs instance under
+  `/docs/` (spec at `/docs/sun-language`; `/spec/sun-language`
+  redirects). Owner decisions Q1–Q15 are recorded in the Sun spec.
+- Sun strings support backslash escapes (`\"`, `\\`, `\n`, `\t`,
+  `\r`) and are single-line; tabs indent Python-style (tabsize 8);
+  unrecognized characters are lexer errors; overflowing
+  integer/duration literals are rejected. The Sun grammar in
+  `docs/sun-language.md` is a two-level formal grammar (lexical +
+  EBNF syntactic) with explicit static constraints.
 - Documentation/code highlighting: Prism is configured explicitly
   (GitHub light / Dracula dark) and code canvases match the paper theme.
 
 ### Fixed
 
-- Dashboard: 44px control targets, 16px inputs, inline temperature
-  validation, recovery-oriented error messages, dark-scheme support.
+- Scheduler cancellation lifetime (serializing `cancel_all` against
+  `job_cancel`), loader/probe validation of hostile descriptors,
+  Kasa transport timeouts and length-prefix bounds, LSP handling of
+  `parallel:` in hover/definition, and the installed-tree rpaths so
+  `apollo`, `sun-lsp`, and the probe run from a clean prefix.
 
 ## [1.0.0-beta.1] - 2026-12-19
 

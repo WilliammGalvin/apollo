@@ -18,8 +18,9 @@ execution does.
 
 ```sun title="example.sun"
 % comment
-@device kitchen_bulb
-@device spare using "debug"
+@device A using "debug"
+@device B using "debug"
+@device kitchen_bulb   % registered with `apollo devices add`
 @color warm = rgb 255 180 80
 @group all = [A, B]
 start:
@@ -40,16 +41,17 @@ start:
 |---|---|---|
 | Directives | `@device`, `@color`, `@group` | `@` starts a declaration. Declarations come before `start:`. |
 | Entry keyword | `start:` | Exactly one `start:` block per program. |
-| Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `inf`, `rgb`, `using`, `address`, `id`, `port`, `settle` | Command words, loop and color keywords, and `@device` option keywords. |
+| Keywords | `on`, `off`, `brightness`, `hsv`, `temp`, `wait`, `log`, `loop`, `parallel`, `inf`, `rgb`, `using`, `address`, `id`, `port`, `settle` | Command words, loop and color keywords, and `@device` option keywords. |
 | Durations | `<integer><unit>`, where the unit is `ms`, `s`, or `m` (for example `500ms`, `5s`, `1m`) | A unit is required. A bare integer after `wait` is invalid. Durations are converted to milliseconds. |
 | Integers | Non-negative decimal literals in declarations and commands; loop counts are non-negative | Range-checked after parsing; see Validation ranges. |
 | Strings | Double-quoted, for example `"10.88.111.62"`, `"kasa"` | Used for device addresses, ids, and driver names. See the escape rules under Lexical grammar. |
 | Identifiers | Device, color, and group names, for example `A`, `warm`, `all` | Targets are device or flat-group names. Keywords are case-insensitive; identifier case is preserved and matters, so `A` and `a` are different names. |
 | Comments | `%` to end of line | Line comments only. |
-| Punctuation | `[` `]` `,` `=` `:` | Brackets and commas in device and group declarations; `=` in `@color` and `@group`; `:` after `start:` and `loop …:`. |
+| Punctuation | `[` `]` `,` `=` `:` | Brackets and commas in device and group declarations; `=` in `@color` and `@group`; `:` after `start:`, `loop …:` and `parallel:`. |
 | Indentation | Leading spaces group block statements | Loop bodies are indented blocks. A tab advances to the next multiple-of-8 column. |
 
-The old spellings `#device`, `#color`, and `main:` are not accepted.
+Sun has no `#` directives and no `main:` entry: declarations use `@`,
+and the entry block is `start:`.
 
 ## Formal grammar
 
@@ -67,11 +69,11 @@ line counts as a blank line. Blank lines are ignored everywhere.
 ```text title="Lexical grammar"
 letter      := "a" .. "z" | "A" .. "Z"
 digit       := "0" .. "9"
-word-char   := letter | "_" | digit | "."
+word-char   := letter | "_" | digit | "." | "-"
 
 token       := "@" | "=" | "[" | "]" | "," | ":"
              | keyword | STRING | DURATION | INT | IDENT
-keyword     := "device" | "color" | "group" | "start" | "loop" | "inf"
+keyword     := "device" | "color" | "group" | "start" | "loop" | "parallel" | "inf"
              | "rgb" | "log" | "wait" | "on" | "off"
              | "brightness" | "hsv" | "temp"
              | "using" | "address" | "id" | "port" | "settle"
@@ -107,9 +109,9 @@ markers, and equal indentation emits a newline. `start:` and
 in leading whitespace advances the indentation count to the next
 multiple of 8, wherever it appears.
 
-Any other character is a lexer error. There is no negative literal:
-`-` is unexpected, and old-syntax `#` directives are rejected. Tabs
-and carriage returns between tokens are whitespace and are skipped.
+Any character outside the token rules is a lexer error. There is no
+negative literal. Tabs and carriage returns between tokens are
+whitespace and are skipped.
 
 ### Syntactic grammar
 
@@ -137,6 +139,7 @@ statement      := "log" STRING
                 | target "hsv" (IDENT | INT INT INT)
                 | target "temp" INT
                 | "loop" (INT | "inf") ":" eol indent block dedent
+                | "parallel:" eol indent block dedent
 target         := IDENT
 ```
 
@@ -152,8 +155,8 @@ grammar:
   names, but a color may share its name with a device or group.
 - Every target, group member, and named color must be declared
   somewhere in the program. Declaration order is not significant.
-- Group members are devices declared in the program. Groups are flat;
-  a group name is not a valid member.
+- Group members are devices declared in the program, each at most
+  once. Groups are flat; a group name is not a valid member.
 - Driver names in an inline `@device` must be among the drivers
   discovered from plugin manifests (`apollo plugins list`); there is
   no hard-coded driver list. A registered reference must name a
@@ -172,15 +175,25 @@ grammar:
   drivers.
 
 `@color` declarations use `rgb R G B`. A named color used in `hsv`
-converts RGB→HSV when the command runs. A numeric `hsv` command takes
-three integers directly.
+converts RGB→HSV (round half up); the checker validates the
+converted values against the driver's declared `hsv` ranges before
+anything runs. A numeric `hsv` command takes three integers
+directly.
 
 ## Validation ranges
 
-The shared semantic checker enforces these ranges before any device is
+The shared semantic checker enforces ranges before any device is
 contacted. A program that fails checking never reaches a device.
 
-| Value | Range |
+Command arguments (brightness, hue/saturation/value, color
+temperature, power) are checked against the *driver-declared
+capability ranges* from its manifest, and a verb whose capability
+the driver does not declare is a compile error. The ranges in the
+table for those values are the bundled light drivers' declarations.
+Literal ranges the checker enforces for every driver are RGB
+components 0–255, device port 1–65535, and loop count ≥ 0 (or `inf`).
+
+| Value | Range (bundled light drivers) |
 |---|---|
 | Brightness | 0–100 |
 | RGB components | 0–255 |
@@ -218,7 +231,7 @@ result is never trusted by `apollo run`.
 - Every device command goes through the C scheduler: jobs for one
   device run FIFO and never overlap; across devices, ready devices
   are served round-robin. A capability's `settle` is the minimum gap
-  *after* that capability's job completes; the next job to the same
+  *after* that capability's job completes successfully; the next job to the same
   device waits until `last completion + max(previous capability
   settle, device settle)` (no gate before the first job). A gated
   device never blocks ready ones. See `drivers-and-c-interface.md`.
@@ -256,7 +269,7 @@ before it can be implemented:
 - REPL or interactive mode
 - Variables and expressions (no assignment, arithmetic, or computed values)
 - Conditionals (`if`/`else`, sensors, device-state reads)
-- Named scenes, fades, composite durations (`1m30s`), and `sun --check`
+- Named scenes, fades, composite durations (`1m30s`), and a `--check` mode
 
 ## Device registry and driver manifests
 
@@ -319,32 +332,19 @@ so the language, the tools, and this reference stay in step.
   that would overflow the implementation integer are rejected.
 - **Q8** Group partial failure: abort on the first failing member,
   naming the device.
-- **Q9** Unknown drivers: validation against the discovered-and-
-  verified driver set from plugin manifests (`driver.sun`), not a
-  hard-coded list. *(Amended 2026-12-20, driver platform: drivers
-  are discovered plugins; the checker is capability-aware and
-  `apollo run` re-validates descriptors against manifests at
-  runtime.)*
+- **Q9** Unknown drivers: validation against the discovered driver
+  set from plugin manifests (`driver.sun`); the checker is
+  capability-aware and `apollo run` re-validates descriptors against
+  manifests at runtime.
 - **Q10** Configuration: registered devices in `devices.sun` are
-  external configuration (the first external file; general imports
-  remain post-v1). Scenes may reference registered devices by name
-  or declare inline one-off devices. *(Amended 2026-12-20, driver
-  platform.)*
-- **Q11** CLI: `apollo run <file.sun>`; the `sun` binary is retired
-  (`sun` survives only as the script file extension); no `--check`
-  mode in v1. *(Amended 2026-12-20, driver platform.)*
-- **Q12** npm: root workspaces, `@apollo/<name>` packages.
-  *Superseded (2026-12-20): the dashboard and TypeScript client were
-  removed; npm workspaces now cover `@apollo/docs` only. See
-  `docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.*
-- **Q13** Dashboard API URL: `VITE_APOLLO_API_URL`, else
-  `http://localhost:8080/api`.
-  *Superseded (2026-12-20): the dashboard was removed; there is no
-  dashboard API URL. See the driver-platform design doc.*
+  external configuration (general imports are not part of Sun).
+  Scenes may reference registered devices by name or declare inline
+  one-off devices.
+- **Q11** CLI: `apollo run <file.sun>`; `sun` is the script file
+  extension. There is no `--check` mode.
+- **Q12** npm: root workspaces, `@apollo/<name>` packages; the only
+  workspace package is `@apollo/docs` (the documentation site).
+- **Q13/Q15** Interfaces: Sun has no HTTP API — no dashboard URL and
+  no HTTP status contract. The interfaces are the `apollo` CLI, the
+  C/OCaml APIs, and `sun-lsp`.
 - **Q14** License holder: William Galvin (2026), MIT.
-- **Q15** HTTP validation: `400` on missing, non-integer, or
-  out-of-range numeric params; `404` on unknown device; `502` on
-  native device-command failure.
-  *Superseded (2026-12-20): the HTTP server was removed, so the HTTP
-  status contract no longer applies. See the driver-platform design
-  doc.*

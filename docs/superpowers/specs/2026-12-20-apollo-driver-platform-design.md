@@ -1,8 +1,8 @@
 # Apollo Driver Platform Design
 
 **Date:** 2026-12-20
-**Status:** Proposal — awaiting owner approval. No implementation follows from
-this document until it is approved and the Sun spec amendments in §10 land.
+**Status:** Implemented. The Sun spec amendments in §10 have landed in
+`docs/sun-language.md`; this document remains the design record.
 **Scope:** Simplification of the repository, a formal external driver/plugin
 system, a single `apollo` CLI, registered devices, and in-scene concurrency
 with a timing-aware scheduler.

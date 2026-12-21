@@ -81,6 +81,34 @@ Each step is its own statement, because Sun v1 has no variables or
 expressions. The order you write statements in is the order they run,
 so a routine like this reads top to bottom.
 
+## Run branches in parallel
+
+[`parallel.sun`](https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/parallel.sun)
+runs part of a scene concurrently:
+
+```sun title="parallel.sun"
+@device A using "debug"
+@device B using "debug"
+start:
+  parallel:
+    A on
+    loop 3:
+      B brightness 50
+      wait 100ms
+  log "done"
+  A off
+```
+
+Each statement in the `parallel:` block is a branch. Branches run at
+the same time — one thread each, with `wait` pausing only its own
+branch — and execution continues after the block when every branch
+finishes. Commands to the same device are still serialized by the
+scheduler, in submission order. A group command inside a branch
+submits all its member jobs, then awaits them all. If a branch
+fails, the block's queued jobs are cancelled and the whole program
+stops with the error; interrupting the program (SIGINT) does the
+same and exits `130`.
+
 ## Infinite loops run by hand only
 
 `loop inf:` repeats its block until you interrupt the program. Run
@@ -96,9 +124,16 @@ Before any device is contacted, Sun checks your scene and rejects:
 - duplicate device, group, or color names
 - a device, group, or color you use but never declared
 - a group that names a device you never declared
-- values outside their ranges: brightness 0–100, RGB components
-  0–255, hue 0–360, saturation and value 0–100, device port 1–65535,
-  loop count 0 or more (or `inf`), color temperature 1800–10000
+- values outside their ranges: RGB components 0–255, device port
+  1–65535, loop count 0 or more (or `inf`). Command arguments are
+  checked against the *driver's declared capability ranges* — for the
+  bundled light drivers that is brightness 0–100, hue 0–360,
+  saturation and value 0–100, color temperature 1800–10000 — and a
+  verb the device's driver does not declare at all (say, `brightness`
+  on the power-only simulated plug) is rejected too
+- an endpoint that does not fit the driver's kind: an `address` is
+  required for `tcp-host` drivers, an `id` for `id` drivers, and
+  neither is allowed for `none` drivers
 
 Exact grammar, token rules, and these ranges are in the
 [Sun language reference](./sun-language.md).

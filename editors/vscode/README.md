@@ -1,6 +1,6 @@
 # Sun language support for VS Code
 
-Grammar highlighting plus a thin LSP client (plan Task 11) that spawns
+Grammar highlighting plus a thin LSP client that spawns
 the `sun-lsp` binary over stdio. All language logic lives in the OCaml
 server (`apps/lsp`); this extension only wires VS Code to it.
 

@@ -1,7 +1,7 @@
 # Sun support in Neovim
 
 Highlighting for `*.sun` files (filetype `sun`) plus an optional LSP
-client snippet for the `sun-lsp` server (plan Task 11).
+client snippet for the `sun-lsp` server.
 
 ## Highlighting
 
@@ -17,8 +17,9 @@ vim.cmd("syntax on")
 ## LSP (sun-lsp)
 
 1. Build the server: `dune build` from the Apollo repo root produces
-   `apps/lsp/_build/default/bin/main.exe`. Put it on `PATH` as
-   `sun-lsp` (symlink or copy), or edit the `cmd` in `lsp.lua`.
+   `_build/default/apps/lsp/bin/main.exe` (an installed tree puts it
+   at `<prefix>/bin/sun-lsp`). Put it on `PATH` as `sun-lsp`
+   (symlink or copy), or edit the `cmd` in `lsp.lua`.
 2. Load the snippet once from your config:
 
    ```lua

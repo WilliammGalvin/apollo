@@ -1,99 +1,170 @@
 # Apollo drivers
 
-Drivers are the hardware-facing layer of Apollo. They implement the
-connector vtable declared in `lib/core/include/apollo/light.h`
-(`apollo_connector_t`) and register themselves with the core registry
-(`lib/core/include/apollo/registry.h`). The core (`lib/core`), the
-aggregate library, and all callers (OCaml API, Go server, apps) stay
-unchanged when a driver is added.
+A driver is a plugin folder: a `driver.sun` manifest and a shared
+library the author builds against `apollo/driver.h`. The core, the
+OCaml API, and every app stay unchanged when you add one — `apollo`
+discovers folders, loads their libraries with `dlopen`, and routes
+capability invocations to them.
 
-Existing drivers:
+Bundled drivers:
 
-| Directory | Registered name | Constructor | Target |
-|---|---|---|---|
-| `lib/drivers/kasa/` | `"kasa"` | `kasa_connector_new` | `apollo_kasa` |
-| `lib/drivers/debug/` | `"debug"` | `debug_connector_new` | `apollo_debug` |
+| Directory | Registered name | Endpoint | Threading | Target |
+|---|---|---|---|---|
+| `lib/drivers/kasa/` | `"kasa"` | `tcp-host`, port 9999 | `per-device` | `apollo_kasa` |
+| `lib/drivers/debug/` | `"debug"` | `none` | `parallel` | `apollo_debug` |
+| `lib/drivers/simulated_plug/` | `"simulated_plug"` | `none` | `serial` | `apollo_simulated_plug` |
 
-## Driver contract
+Installed, each lives at `share/apollo/plugins/<name>/` with its
+`driver.sun` and `libapollo_<name>.so`.
 
-A driver must provide all of the following.
+## The contract
 
-### 1. A constructor returning a fully populated vtable
+Include `apollo/driver.h` (the ABI-frozen header) and export exactly
+one symbol:
 
 ```c
-#include "apollo/light.h"
-
-apollo_connector_t *<name>_connector_new(void);
+const apollo_plugin_descriptor_t *apollo_driver_entry(void);
 ```
 
-The constructor allocates an `apollo_connector_t` and fills in every
-function pointer below. No field may be left unset.
+The descriptor declares the driver name, endpoint kind
+(`"tcp-host"`, `"id"`, or `"none"`), default port (0 = none),
+threading lane (`serial` | `per-device` | `parallel`), the
+capability table, a `create` function, and an optional `discover`
+function.
 
-| Function | Signature | Contract |
+### Capabilities
+
+Each capability has an id from the standard registry, 0–3 integer
+args with `(min, max)` ranges, a `settle_ms`, and a `build` function
+that serializes the arguments into a bounded buffer:
+
+```c
+typedef struct apollo_capability {
+  const char *id;                    /* "power", "brightness", "hsv", "color_temp", "position" */
+  int arg_count;
+  struct { int min, max; } args[3];
+  int settle_ms;                     /* minimum gap after this capability's job completes */
+  int (*build)(void *ctx, const apollo_value_t *args, int argc,
+               char *buf, int max_len);   /* < 0 on failure */
+} apollo_capability_t;
+```
+
+Standard capabilities in ABI v1:
+
+| ID | Args | Sun verb(s) |
 |---|---|---|
-| `send_command` | `int (*)(const char *host, int port, const char *cmd, char *response, int max_len)` | Send the command built by a `build_*` function to `host:port`; write any reply into `response` (bounded by `max_len`). Return `< 0` on failure, `>= 0` on success. |
-| `build_on` | `int (*)(char *buf, int max_len, int on)` | Serialize an on/off command (`on != 0` = on) into `buf`. Return `< 0` on failure. |
-| `build_brightness` | `int (*)(char *buf, int max_len, int brightness)` | Serialize a brightness command (0–100) into `buf`. Return `< 0` on failure. |
-| `build_hsv` | `int (*)(char *buf, int max_len, int hue, int sat, int val)` | Serialize an HSV command into `buf`. Return `< 0` on failure. |
-| `build_color_temp` | `int (*)(char *buf, int max_len, int temp)` | Serialize a colour-temperature command into `buf`. Return `< 0` on failure. |
+| `power` | 0–1 | `on`, `off` |
+| `brightness` | 0–100 | `brightness` |
+| `hsv` | hue 0–360, saturation 0–100, value 0–100 | `hsv` |
+| `color_temp` | 1800–10000 | `temp` |
+| `position` | 0–100 | *(reserved; no Sun verb)* |
 
-All `build_*` functions must write at most `max_len` bytes (including the
-terminating NUL) into `buf`, and return `0` (or another non-negative value)
-on success.
+Ranges shown are the bundled drivers' declarations; the core
+validates every invocation against *your* declared ranges and
+returns `APOLLO_ERR_INVALID_ARG` before calling `build`, and
+`APOLLO_ERR_UNSUPPORTED` for an undeclared capability. Use
+`apollo/driver_util.h` (header-only, not ABI-frozen) for the bounded
+buffer writers `apollo_buf_puts`/`apollo_buf_printf`, which return
+`< 0` on truncation instead of writing past the buffer.
 
-### 2. Self-registration under a stable name
-
-At load time the driver registers its constructor under a stable name —
-the name callers pass to `apollo_create_connector(name)`:
+### Connector lifecycle
 
 ```c
-#include "apollo/registry.h"
+typedef struct apollo_connector {
+  void *ctx;
+  void (*destroy)(void *ctx);        /* frees ctx only */
+  int (*send_command)(void *ctx, const char *cmd, char *response,
+                      int max_len);  /* < 0 = Apollo status code */
+} apollo_connector_t;
 
-__attribute__((constructor)) static void <name>_register(void) {
-  apollo_register_connector("<name>", <name>_connector_new);
-}
+apollo_connector_t *(*create)(const char *address, int port);
 ```
 
-Registration relies on the aggregate `apollo` library linking every
-driver (`CMakeLists.txt` links `apollo_<name>` into `apollo`), which is
-what pulls the constructor into the process. The registered name is part
-of the public contract (Sun `@device` driver strings, server config):
-never rename an existing one.
+`create` must not touch the network; it binds an endpoint to a fresh
+heap-allocated connector. The core owns the connector struct: on
+device close it calls `destroy(ctx)` and frees the struct. Never
+return a static connector. `send_command` returns `APOLLO_OK` (0) or
+a negative `apollo_status_t` (`APOLLO_ERR_CONNECT`,
+`APOLLO_ERR_SEND`, `APOLLO_ERR_TIMEOUT`, …) directly — timeouts on
+Linux sockets surface as `EAGAIN`, so classify `ETIMEDOUT` and
+`EAGAIN`/`EWOULDBLOCK` alike, and save `errno` before calling
+`close()`. The transport helpers in `driver_util.h`
+(`apollo_tcp_connect` with a poll-bounded connect, `apollo_send_all`,
+`apollo_recv_exact`, and the length-prefixed pair) implement exactly
+that discipline.
 
-### 3. Failure propagation
+Loaded plugins are never `dlclose`d in-process; only the probe
+subprocess exits.
 
-- If any `build_*` function returns `< 0`, the core (`lib/core/src/light.c`)
-  returns `APOLLO_ERR_SEND` to the caller **without** calling
-  `send_command`, and the status enum is unchanged for compatibility.
-- If `send_command` returns `< 0`, the core likewise returns
-  `APOLLO_ERR_SEND`.
+### Discovery (optional)
 
-Drivers must therefore use a negative return to signal "could not build /
-could not send this command" instead of sending a placeholder command.
+`discover` may be NULL. When present, it reports one candidate per
+sink call and returns `>= 0` (or a negative status on failure). The
+descriptor's `discover` slot is part of ABI v1. The debug driver
+returns one simulated candidate (`simulated-device`); the Kasa
+driver's slot is NULL. `apollo devices discover` prints candidates
+and registers nothing by itself.
+
+### The manifest
+
+`driver.sun` declares the same facts declaratively, and manifest
+and descriptor must agree field for field. Driver name must equal
+the folder name and match `[a-z][a-z0-9_-]*`:
+
+```text
+@driver kasa
+@plugin "libapollo_kasa.so"
+@abi 1
+@endpoint tcp-host
+@default-port 9999
+@threading per-device
+@capability power 0 1 settle 0ms
+@capability brightness 0 100 settle 100ms
+```
+
+`@endpoint` is one of `none`, `tcp-host`, `id`. `@default-port`, when
+present, is 1–65535. `@plugin` names a file inside the folder (no
+path separators). Unknown directives are errors.
+
+Discovery precedence, highest first: `$APOLLO_PLUGIN_PATH`, then
+`$XDG_DATA_HOME/apollo/plugins` (fallback
+`~/.local/share/apollo/plugins`), then `./plugins`, then the bundled
+`<prefix>/share/apollo/plugins`. A folder without a parseable
+`driver.sun` is reported as invalid, never silently ignored, and the
+highest-precedence folder for a name wins even when invalid.
+
+### Verification
+
+`apollo plugins verify` is two-layered: static manifest checks in
+the CLI, then a dynamic probe (`apollo-plugin-probe` subprocess, one
+plugin per invocation) that loads the library, compares the
+descriptor with the manifest, creates a connector with a dummy
+endpoint, and calls every capability `build` once with mid-range
+arguments — never `send_command`, so no hardware is contacted.
+`apollo run` re-validates descriptor against manifest in-process
+before creating any device and never trusts an earlier verify
+result. Verification proves validity, not safety: a plugin `.so` is
+arbitrary code running with your privileges, probe included.
+
+Driver names are public contract: Sun `@device` declarations refer
+to drivers by name, so never rename an existing one (`"kasa"`,
+`"debug"`, `"simulated_plug"`).
 
 ## Adding a driver
 
-New hardware = a new driver directory; the core and callers do not change.
+1. Create the plugin folder with `driver.sun` (above), a shared
+   library built from your source exporting `apollo_driver_entry`,
+   and optionally a README. Keep the `@plugin` filename in sync with
+   your build output.
+2. For a bundled driver, add `lib/drivers/<name>/` with a
+   `CMakeLists.txt` that builds `apollo_<name>` and installs the
+   library and manifest under `share/apollo/plugins/<name>/`, and
+   register `add_subdirectory(lib/drivers/<name>)` in the root
+   `CMakeLists.txt`. For an external driver, clone the folder into
+   any directory on the discovery path above.
+3. Run `apollo plugins verify <name>`, register devices with
+   `apollo devices add`, and run a scene.
 
-1. Create `lib/drivers/<name>/` with:
-   - `include/apollo/<name>.h` — declares `<name>_connector_new(void)`.
-   - `src/<name>.c` — implements the five vtable functions, the
-     constructor, and the `__attribute__((constructor))` registration.
-   - `CMakeLists.txt`:
-
-     ```cmake
-     add_library(apollo_<name> SHARED src/<name>.c)
-     target_include_directories(apollo_<name> PUBLIC include)
-     target_link_libraries(apollo_<name> PRIVATE apollo_core)
-     ```
-
-2. Wire it into the build: add `add_subdirectory(lib/drivers/<name>)` to
-   the root `CMakeLists.txt` and link `apollo_<name>` into the aggregate
-   `apollo` library there. Target names (`apollo_core`, `apollo_kasa`,
-   `apollo_debug`, `apollo`) stay stable.
-3. Verify without hardware, e.g. with the debug driver in automated
-   checks — no physical bulb may be required:
-
-   ```bash
-   rm -rf build && cmake -B build && cmake --build build
-   ```
+Verify without hardware: no automated check may require a physical
+bulb. Exercise new drivers through the debug driver, the simulated
+plug, or a fake endpoint.

@@ -4,11 +4,10 @@ import {themes} from 'prism-react-renderer';
 
 const config: Config = {
   title: 'Apollo',
-  tagline:
-    'Control smart lights with Sun scripts, an HTTP API, and a dashboard',
+  tagline: 'Control smart lights with Sun scripts and pluggable drivers',
   favicon: 'img/favicon.svg',
 
-  // Hosted on Vercel (see /vercel.json at the repo root) at
+  // Hosted on Vercel (see apps/docs/vercel.json) at
   // https://apollo.williamgalvin.me, served from the domain root. `url`
   // is only used for canonical/OpenGraph/sitemap URLs; preview builds
   // override it from the Vercel environment.
