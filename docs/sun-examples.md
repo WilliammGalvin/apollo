@@ -8,11 +8,7 @@ slug: /sun-examples
 
 A Sun scene has two parts. First you declare your devices, colors,
 and groups. Then one `start:` block runs commands in order: turn a
-device on, set its brightness, wait, loop. The examples use lights
-— the flagship device class — but the same scenes work for any
-device whose driver declares the capabilities you use: a
-power-only plug takes `on` and `off`, and the checker rejects light
-verbs on it before anything runs.
+light on, set its brightness, wait, loop.
 
 Here is a scene, shortened from
 [`finite.sun`](https://github.com/WilliammGalvin/apollo/blob/main/apps/interpreter/examples/finite.sun)

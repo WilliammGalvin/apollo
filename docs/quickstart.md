@@ -8,9 +8,7 @@ slug: /quickstart
 
 Build Apollo and run the example scene.
 Everything below uses the debug driver, which prints commands instead of
-sending them, so you need no device for any of it. Lights are the
-worked example; registered devices and third-party drivers follow
-exactly the same path.
+sending them, so you need no bulb for any of it.
 
 ## Before you start
 

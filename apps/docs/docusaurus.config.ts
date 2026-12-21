@@ -4,7 +4,7 @@ import {themes} from 'prism-react-renderer';
 
 const config: Config = {
   title: 'Apollo',
-  tagline: 'Control devices with Sun scripts and pluggable drivers',
+  tagline: 'Control smart lights with Sun scripts and pluggable drivers',
   favicon: 'img/favicon.svg',
 
   // Hosted on Vercel (see apps/docs/vercel.json) at

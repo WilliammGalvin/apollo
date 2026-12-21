@@ -6,15 +6,9 @@ slug: /sun-language
 
 # Sun language reference
 
-Sun is Apollo's scene language for devices. A program declares
-devices, colors, and groups, then runs one `start:` block of
-commands, waits, loops, and parallel branches, in order.
-Commands name capabilities (`on`, `brightness`, `hsv`, `temp`); a
-driver translates each capability into its device's protocol.
-Lights are the flagship device class, and the examples below use
-them, but the rules are stated for devices generally: a verb is
-valid only when the target device's driver declares that
-capability.
+Sun is Apollo's scene language for smart lights. A program declares
+devices, colors, and groups, then runs one `start:` block of light
+commands, waits, and loops, in order.
 
 Use this page for the exact rules: what text the lexer accepts, what
 grammar a program must follow, which values are in range, and what

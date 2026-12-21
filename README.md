@@ -2,7 +2,7 @@
 
 # Apollo
 
-Control devices with Sun scripts and pluggable drivers.
+Control smart lights with Sun scripts.
 
 Apollo has one small C core. Sun scripts and your editor go through
 that core, and a driver decides whether a command reaches a bulb or
@@ -35,14 +35,6 @@ Declare your devices, colors, and groups, then write one `start:`
 block of commands. The interpreter runs them in order. With the
 debug driver, each command is printed instead of sent, so you can
 run the example with no bulb attached.
-
-Apollo is a driver platform: a device class is a set of capabilities
-a driver declares, and anything that declares them — a bulb, a plug,
-eventually a blind — is first-class. Lights are the flagship class
-and the worked example, not the boundary of the system. The success
-test for the platform: a third party publishes a driver, you clone
-it into a plugins directory, verify it, register a device, and run
-a scene — without recompiling Apollo.
 
 ## Quick start
 
