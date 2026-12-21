@@ -1,38 +1,30 @@
 # AGENTS.md
 
 Rules for agents and contributors working on Apollo. The Sun language spec
-lives in `docs/sun-language.md`; the driver-platform design lives in
-`docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.
+lives in `docs/sun-language.md`; the overhaul plan (with open decisions Q1–Q15)
+lives in `docs/superpowers/plans/2026-12-18-apollo-overhaul.md`.
 
 ## Layered architecture
 
-Layers are strict: **drivers → C interface → OCaml APIs → apps**.
-Apps must not duplicate FFI, loader, or discovery logic.
+Layers are strict: **drivers → C interface → OCaml API → apps**.
+Apps must not duplicate FFI, endpoint, or driver logic.
 
 | Layer | Location | Responsibility |
 |---|---|---|
-| C core | `lib/core` | Plugin ABI (`apollo/driver.h`: descriptor, capabilities, connector lifecycle, status codes), per-instance registry/loader (`dlopen`), device handles (`apollo_device_open/invoke/discover/close`), and the job scheduler (`apollo/scheduler.h`). The ABI is frozen at v1; signatures and status numerics are preserved. |
-| Drivers | `lib/drivers/{kasa,debug,simulated_plug}` | Plugin packages: a `driver.sun` manifest plus a shared library exporting `apollo_driver_entry`. Bundled drivers install under `share/apollo/plugins/<name>/`. New hardware (bundled or third-party) = a new plugin folder; core and callers unchanged. See `lib/drivers/README.md`. |
-| OCaml API | `lib/ocaml` (module `Apollo`) | Wraps `libapollo.so` via ctypes/dlopen; status→error translation; scheduler bindings. Apps never touch ctypes. |
-| Apps | `apps/interpreter` (the `apollo` CLI: `run`, `plugins`, `devices`), `apps/lsp` (`sun-lsp`) | Consume the APIs above; share one OCaml Sun frontend (lexer, parser, AST with ranges, semantic checker — `Sun_check`) and one plugin/device context (`Sun_plugins`, incl. runtime descriptor-vs-manifest filtering). |
+| C core | `lib/core` | `apollo_light_t`, connector vtable, status enum, registry. The contract between hardware drivers and all callers; signatures preserved. |
+| Drivers | `lib/drivers/{kasa,debug}` | Self-registering connector implementations (`kasa_connector_new`, `debug_connector_new`). New hardware = new driver here; core and callers unchanged. See `lib/drivers/README.md`. |
+| OCaml API | `lib/ocaml` (module `Apollo`) | Wraps `libapollo.so` via ctypes/dlopen; status→error translation. Apps never touch ctypes. |
+| Apps | `apps/interpreter` (Sun scene runner), `apps/lsp` (`sun-lsp`) | Consume the APIs above; share one OCaml Sun frontend (lexer, parser, AST with ranges, semantic checker — `Sun_check`). |
 | Editors | `editors/{vscode,nvim}` | Highlighting/LSP client support mirroring `docs/sun-language.md`. |
-| Probe | `tools/plugin_probe.c` | `apollo-plugin-probe`: the subprocess `apollo plugins verify` uses to validate a plugin without trusting it in-process. |
 
 ## Directory map
 
-- `lib/core` — C core: `include/apollo/{driver,driver_util,registry,scheduler,apollo}.h`,
-  `src/{registry,loader,device,scheduler}.c`, C tests under `test/`
-  (fake-clock scheduler tests and fake-driver fixtures).
+- `lib/core` — shared C library for light control and connector registration.
 - `lib/drivers/kasa` — TP-Link Kasa driver (legacy port 9999 behaviour only).
-- `lib/drivers/debug` — debug driver that prints commands instead of sending them;
-  discovery returns one simulated candidate.
-- `lib/drivers/simulated_plug` — power-only C++ proof driver (no hardware;
-  appends timestamped commands to `$SIMPLUG_LOG` when set).
+- `lib/drivers/debug` — debug driver that prints commands instead of sending them.
 - `lib/ocaml` — reusable OCaml API (`Apollo` module) over `libapollo.so`.
-- `apps/interpreter` — the `apollo` CLI (`run <file.sun>`, `plugins list|verify`,
-  `devices add|list|show|discover`); Sun frontend libraries under `lib/`
-  (lexer, parser, check, eval, color, plugins, devices); finite debug
-  examples under `examples/`.
+- `apps/interpreter` — OCaml Sun interpreter (CLI `sun <file.sun>`; finite
+  debug examples under `apps/interpreter/examples/`).
 - `apps/lsp` — `sun-lsp` language server (stdio JSON-RPC).
 - `editors/{vscode,nvim}` — Sun highlighting and LSP clients.
 - `apps/docs` — Docusaurus documentation site (`@apollo/docs`); the site
@@ -40,86 +32,75 @@ Apps must not duplicate FFI, loader, or discovery logic.
   `docs/` (see the documentation-site decision below).
 - `docs/` — every documentation page in one tree: `intro.md`,
   `quickstart.md`, `sun-examples.md`, `architecture.md`, `apis.md`,
-  `editors.md`, `drivers-and-c-interface.md`, and `sun-language.md`
-  (canonical Sun spec: token table, grammar, ranges, semantics), served by
-  a single docs instance under `/docs/`. `docs/superpowers/` holds
-  contributor plans and specs and is excluded from the site build by the
-  docs plugin's `include` list.
-- `docs/superpowers/plans/` — overhaul plan and its open decisions; specs
-  under `docs/superpowers/specs/` record the driver-platform design.
-- `tools/` — `plugin_probe.c` (`apollo-plugin-probe` helper).
+  `editors.md`, and `sun-language.md` (canonical Sun spec: token table,
+  grammar, ranges, semantics), served by a single docs instance under
+  `/docs/`. `docs/superpowers/` holds contributor plans and specs and is
+  excluded from the site build by the docs plugin's `include` list.
+- `docs/superpowers/plans/` — overhaul plan and its open decisions.
 
-The Sun `#`/`main:` → `@`/`start:` syntax change and the directory moves
-have landed (overhaul plan Tasks 1–11); there is no restructuring in
-progress.
-Post-v1 items (named scenes, fades, `apollo run --check`, composite
-durations, scheduling, REPL) are listed in the plan and need a spec
+The overhaul directory moves and the Sun `#`/`main:` → `@`/`start:` syntax
+change have landed (plan Tasks 1–11); there is no migration in progress.
+Post-v1 items (named scenes, fades, `sun --check`, composite durations,
+parallel blocks, scheduling/REPL) are listed in the plan and need a spec
 amendment first.
 
 ## Build / run commands
 
 Prerequisites (keep in sync with `README.md`): CMake 3.20+, a C compiler
-toolchain, OCaml with `dune`, `menhir`, `sedlex`, `ctypes` and
-`ctypes-foreign` (put the opam switch on `PATH`, e.g.
-`eval $(opam env --switch=apollo)`), Node.js 20+ and npm.
+toolchain, OCaml with `dune` and `menhir` (put the opam switch on
+`PATH`, e.g. `eval $(opam env --switch=apollo)`), Node.js 20+ and npm.
 
 ```bash
-make build    # CMake C libraries + plugins, then dune build (apollo CLI + sun-lsp)
-make test     # build + ctest + `dune test`
+make build    # CMake C libraries + dune build (interpreter + sun-lsp)
+make test     # build + `dune test`
 make run      # run the finite debug-driver Sun example (never loop inf:)
-make docs     # build the Docusaurus site (not part of make test)
-make clean    # remove build/ and dune artifacts
+make clean    # remove build/ and clean interpreter artifacts
 ```
 
-To install: `dune build` first, then `cmake --install build --prefix <prefix>`
-(installs `bin/apollo`, `bin/sun-lsp`, `libexec/apollo/apollo-plugin-probe`,
-headers, and the bundled plugins under `share/apollo/plugins/`).
-
 The dune project root is the repo root (`dune-project`); `npm install` at the
-repo root installs the `@apollo/docs` workspace (the only npm workspace).
+repo root installs the `@apollo/docs` workspace (the only npm workspace
+since the driver-platform repo simplification).
 
 ## Recorded decisions
 
-- **Q12 (npm):** root npm **workspaces** cover `@apollo/docs` only. Run
-  `npm install` at the repo root; build the site with
-  `npm run build -w @apollo/docs` (or `make docs`).
-- **Driver platform (2026-12-20):** drivers are discovered plugins
-  (`driver.sun` manifests + `apollo_driver_entry` descriptors, ABI v1 in
-  `lib/core/include/apollo/driver.h`); devices live in
-  `~/.config/apollo/devices.sun` and are managed with `apollo devices …`;
-  every command runs as a scheduler job; `parallel:` blocks are part of
-  Sun. The design record is
-  `docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.
+- **Q12/Q13/Q15 — superseded (driver-platform design,
+  2026-12-20):** the Go server, dashboard, and TypeScript client were
+  removed in repo simplification plan 1
+  (`docs/superpowers/plans/2026-12-20-repo-simplification.md`). npm
+  workspaces now cover `@apollo/docs` only; there is no dashboard API
+  URL and no HTTP status contract. The original Q12 (root workspaces,
+  `@apollo/<name>` packages), Q13 (`VITE_APOLLO_API_URL`), and Q15
+  (HTTP `400`/`404`/`502`) texts remain in the Sun spec, annotated
+  superseded.
 - **Documentation site (Docusaurus plan, Tasks 1–4; amended 2026-12-19):**
   the site lives at `apps/docs` as the root npm workspace `@apollo/docs`
   (placement D1, following the Q12 workspace pattern — not a top-level
-  `website/`). There is one docs tree in repo-root `docs/` — the authored
-  pages and the canonical `docs/sun-language.md` sit side by side and are
-  served by a single docs instance under `/docs/` (`/docs/sun-language`
-  for the spec), with `docs/superpowers/` excluded from the build. A static
-  redirect at `/spec/sun-language` forwards to `/docs/sun-language`. The
-  spec file stays at `docs/sun-language.md` and remains canonical — it is
-  edited in place, never forked into `apps/docs`.
-  React-peer outcome (Task 1): `@docusaurus/core`/`@docusaurus/preset-classic`
-  3.10.2 resolved cleanly at the root install against React 19
-  (`react`/`react-dom` `^19.2.3`, peers `^18||^19`), so the
-  separate-lockfile fallback was not taken. The optional `make docs`
-  target runs `npm run build -w @apollo/docs`; the docs build is
-  deliberately not added to `make test`.
+  `website/`). Content sourcing (amended at the owner's request): there is
+  one docs tree in repo-root `docs/` — the authored pages and the canonical
+  `docs/sun-language.md` sit side by side and are served by a single docs
+  instance under `/docs/` (`/docs/sun-language` for the spec), with
+  `docs/superpowers/` excluded from the build. This supersedes D3 (the
+  separate `spec` instance at `/spec/sun-language`); a static redirect at
+  that old URL forwards to `/docs/sun-language`. The spec file stays at
+  `docs/sun-language.md` and remains canonical — it is edited in place,
+  never forked into `apps/docs`.
+  React-peer outcome (Task 1, historical — the dashboard's React 19 is
+  gone): `@docusaurus/core`/`@docusaurus/preset-classic` 3.10.2 resolved
+  cleanly at the root install, so the separate-lockfile fallback was
+  not taken. The optional `make docs` target is chosen and runs
+  `npm run build -w @apollo/docs`; the docs build is deliberately not added to
+  `make test`.
 - **Release `1.0.0-beta.1`:** all packages versioned `1.0.0-beta.1` (VS Code
-  extension `1.0.0`). CI exists at `.github/workflows/ci.yml` (C, OCaml,
-  docs, VS Code extension compile, and an installed-layout smoke test).
+  extension `1.0.0`). CI exists at `.github/workflows/ci.yml`.
   Release-artifact checklist lives in `CHANGELOG.md`.
 
 ## Testing rules
 
 - **No physical bulb may be required by any automated check.** Tests use the
-  debug driver, the simulated plug, fake-clock C tests, and near-zero waits
-  (`wait 0s` / `500ms`).
+  debug driver and near-zero waits (`wait 0s` / `500ms`).
 - Never run `loop inf:` examples in automated tests.
-- A Sun program with an unknown colour/device/driver, an invalid endpoint
-  for its driver, or an out-of-range literal must fail in the shared checker
-  before any device is contacted.
+- A Sun program with an unknown colour/device or an out-of-range literal must
+  fail in the shared checker before any device is contacted.
 - `make build` must stay green at every stage boundary once the OCaml
   toolchain is present; do not mark a stage done on C-only evidence.
 
@@ -131,15 +112,14 @@ temperature 1800–10000; Q2 round-half-up RGB→HSV; Q3 case-insensitive
 keywords, case-preserved identifiers; Q4 Python-style tabs (tabsize 8);
 Q5 string escapes `\"` `\\` `\n` `\t` `\r`, single-line strings; Q6 no
 `main:` alias; Q7 reject duration/integer overflow, no fixed cap; Q8
-group aborts on first failing member; Q9 discovered plugin drivers
-(capability-aware checker, runtime descriptor revalidation); Q10 registered
-devices in `devices.sun` plus inline declarations; Q11 `apollo run
-<file.sun>`, no `--check`; Q12 npm workspaces (`@apollo/docs` only);
-Q13/Q15 Sun has no HTTP API (interfaces are the CLI, C/OCaml APIs, and
-`sun-lsp`). Changing any of these is a spec amendment — ask first.
+group aborts on first failing member; Q9 static known-driver set; Q10
+literal declarations only in v1; Q11 `sun <file.sun>`, no `--check` in
+v1; Q12/Q13/Q15 superseded 2026-12-20 (see the Sun spec). Changing
+any of these is a spec amendment — ask first.
 
 ## Metadata debt
 
-- License holder: MIT `LICENSE.md` names William Galvin (2026).
+- License holder: MIT `LICENSE.md` names William Galvin (2026), per repo
+  hints (`lib/core/src/apollo.c`: "Developed by William Galvin"; git remote).
 - `interpreter.opam` is generated from `dune-project`; edit `dune-project`
   and regenerate with `dune build` rather than hand-editing the `.opam`.

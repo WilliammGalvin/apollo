@@ -1,4 +1,4 @@
--- sun-lsp client snippet for Neovim's built-in LSP client.
+-- sun-lsp client snippet for Neovim's built-in LSP client (plan Task 11).
 --
 -- Load this file from your config once the highlighting runtime is on
 -- 'runtimepath' (see editors/nvim/README.md), e.g.:
@@ -6,7 +6,7 @@
 -- or copy it into ~/.config/nvim/lua/sun-lsp.lua and require it.
 --
 -- Requires the `sun-lsp` binary on PATH (build it with `dune build` in
--- the Apollo repo and copy/symlink _build/default/apps/lsp/bin/main.exe
+-- the Apollo repo and copy/symlink apps/lsp/_build/default/bin/main.exe
 -- somewhere on PATH as `sun-lsp`). To use a different path, edit the
 -- cmd below: cmd = { "/absolute/path/to/sun-lsp" }.
 

@@ -29,11 +29,8 @@ Say a Sun line reads `A brightness 50`:
 1. **The app calls an API.** The Sun interpreter goes through the OCaml
    API. It does not format hardware commands. That is the driver's
    job.
-2. **The C core routes the command.** The command becomes a job in
-   the scheduler (`apollo/scheduler.h`): jobs for one device run
-   FIFO behind a settle gate, ready devices are served round-robin,
-   and the core validates the invocation against the driver's
-   declared capability ranges before the driver sees it.
+2. **The C core routes the command.** It looks up the driver registered
+   under the device's driver name and hands the command over.
 3. **The driver sends it.** Kasa serializes the command and sends it to
    the bulb. Debug prints it instead. If building or sending fails, the
    core returns an error rather than sending anything.

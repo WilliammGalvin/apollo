@@ -27,16 +27,16 @@ const entries = [
 // omitted) and the exact output of `make run` on it.
 const outputLines = [
   "finite example",
-  "[DEBUG] :0 -> light on",
-  "[DEBUG] :0 -> light on",
-  "[DEBUG] :0 -> hsv 34 69 100",
-  "[DEBUG] :0 -> hsv 120 100 100",
-  "[DEBUG] :0 -> brightness 50",
-  "[DEBUG] :0 -> brightness 80",
-  "[DEBUG] :0 -> brightness 80",
-  "[DEBUG] :0 -> brightness 80",
-  "[DEBUG] :0 -> light off",
-  "[DEBUG] :0 -> light off",
+  "[DEBUG] 127.0.0.1:9999 -> light on",
+  "[DEBUG] 127.0.0.1:9999 -> light on",
+  "[DEBUG] 127.0.0.1:9999 -> hsv 34 69 100",
+  "[DEBUG] 127.0.0.1:9999 -> hsv 120 100 100",
+  "[DEBUG] 127.0.0.1:9999 -> brightness 50",
+  "[DEBUG] 127.0.0.1:9999 -> brightness 80",
+  "[DEBUG] 127.0.0.1:9999 -> brightness 80",
+  "[DEBUG] 127.0.0.1:9999 -> brightness 80",
+  "[DEBUG] 127.0.0.1:9999 -> light off",
+  "[DEBUG] 127.0.0.1:9999 -> light off",
 ];
 
 function renderOutputLine(line: string): ReactNode {
@@ -97,13 +97,13 @@ export default function Home(): ReactNode {
                   <h2>Scene</h2>
                   <pre>
                     <code>
-                      <span className="tok-k">@device</span> A{" "}
-                      <span className="tok-k">using</span>{" "}
-                      <span className="tok-s">&quot;debug&quot;</span>
+                      <span className="tok-k">@device</span> A [{" "}
+                      <span className="tok-s">&quot;127.0.0.1&quot;</span>,
+                      9999, <span className="tok-s">&quot;debug&quot;</span> ]
                       {"\n"}
-                      <span className="tok-k">@device</span> B{" "}
-                      <span className="tok-k">using</span>{" "}
-                      <span className="tok-s">&quot;debug&quot;</span>
+                      <span className="tok-k">@device</span> B [{" "}
+                      <span className="tok-s">&quot;127.0.0.1&quot;</span>,
+                      9999, <span className="tok-s">&quot;debug&quot;</span> ]
                       {"\n"}
                       <span className="tok-k">@color</span> warm ={" "}
                       <span className="tok-k">rgb</span> 255 180 80{"\n"}

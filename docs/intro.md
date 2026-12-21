@@ -13,14 +13,11 @@ control your lights:
 - a **Sun script**: declare your lights, then run one block of commands
 
 A driver does the hardware-specific work at the bottom, one per kind of
-bulb and connection. Drivers are plugins: Apollo ships Kasa (TP-Link
-bulbs over Wi-Fi), a debug driver that only prints commands, and a
-power-only simulated plug, and it loads third-party plugin folders
-the same way. Devices are configured once with
-`apollo devices add` and then named in scenes; a scene can also
-declare an inline one-off device. That is handy when you have no
-bulb at hand: the examples here use the debug driver, so you can try
-everything first and light up a real bulb after.
+bulb and connection. Apollo ships the Kasa driver, which sends commands
+to TP-Link bulbs over Wi-Fi. It also ships a debug driver, which only
+prints commands instead of sending them. That is handy when you have no
+bulb at hand: the examples here use it, so you can try everything first
+and light up a real bulb after.
 
 ## Where to start
 

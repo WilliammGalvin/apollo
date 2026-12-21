@@ -14,11 +14,14 @@ middle never changes when you add either one.
 That split is what lets you build your own API on Apollo. This page
 explains the driver system and the C interface, then shows the API
 Apollo ships on top of them: the OCaml API the Sun interpreter uses.
+(A Go HTTP server and a TypeScript client once sat here too; they were
+removed in the driver-platform repo simplification — see
+`docs/superpowers/specs/2026-12-20-apollo-driver-platform-design.md`.)
 
 **drivers → C interface → OCaml API → apps**
 
 Adding a new kind of bulb means writing a driver. Adding a new way to
-drive bulbs (a CLI, a Python library, a house dashboard) means
+drive bulbs (a CLI, a Python library, another HTTP service) means
 writing an API. Neither change touches the core or the existing apps.
 The full layering is on the [Architecture](./architecture.md) page.
 
@@ -32,17 +35,12 @@ languages makes possible.
 
 ## The C interface
 
-The contract lives in `lib/core/include/apollo/`:
+The contract lives in two headers in `lib/core/include/apollo/`:
 
 - `driver.h` is the ABI-frozen plugin header: statuses, capability
   descriptors, the plugin descriptor, and the connector lifecycle.
 - `registry.h` declares the per-instance registry (`dlopen` loader,
   driver lookup, device open/invoke/close/discover).
-- `scheduler.h` declares the job scheduler every command goes
-  through.
-- `driver_util.h` is an optional header-only helper (bounded buffer
-  writers, checked TCP transport) for driver authors; it is not
-  ABI-frozen.
 
 A plugin exports exactly one descriptor:
 
@@ -73,12 +71,9 @@ or a negative status (`APOLLO_ERR_CONNECT`, `APOLLO_ERR_SEND`,
 `APOLLO_ERR_TIMEOUT`, and the additive plugin codes in `driver.h`).
 A driver's `send_command` returns these negatives directly.
 
-Capability ranges live in the descriptor (and identically in the
-manifest): the core enforces argument count and ranges at invoke
-time, and the Sun checker enforces the same manifest ranges before
-a scene ever runs. If you build your own API, read the ranges from
-`apollo_registry_find_driver` and validate the same way. The
-bundled drivers' ranges are listed in the
+Ranges are checked by the layer above the core, not in these headers:
+the Sun checker for scripts. If you build your own API, enforce the
+same ranges before you call. They are listed in the
 [Sun language reference](./sun-language.md#validation-ranges) and on
 the [APIs](./apis.md) page.
 
@@ -137,7 +132,7 @@ with an `apollo_status_t`. The scheduler invariant set:
   order breaking ties), so no device or branch starves another and a
   settle-gated device never blocks ready ones.
 - **Settle gates.** A capability's `settle_ms` is the gap measured
-  *after* that capability's job completes successfully. The device's next job is
+  *after* that capability's job completes. The device's next job is
   dispatchable at `last_completion + max(previous capability settle,
   device settle)` on a monotonic clock (no gate before the first
   job). E.g. after a `brightness` job with settle 800ms, the next job
@@ -165,27 +160,18 @@ the simulated plug fixture with millisecond settles.
 Any language that can call C can sit where the OCaml API sits. The
 shape is the same everywhere:
 
-1. **Link `libapollo`** (build the repo with CMake; the installed
-   headers are `apollo/*.h`).
-2. **Create a registry and load plugins.** `apollo_registry_new()`,
-   then `apollo_registry_load_plugin()` per `.so` (or
-   `apollo_registry_load_directory()` for a plugins directory).
-   `apollo_registry_find_driver()` returns NULL for a name with no
-   loaded plugin, so check for that first.
-3. **Open a device.** `apollo_device_open()` with the driver name,
-   endpoint string, port (0 = the driver's default), and device
-   settle; it returns a status through the out-parameter.
-4. **Invoke capabilities.** `apollo_device_invoke()` with a
-   capability id and `apollo_value_t` args, or submit jobs to the
-   scheduler (`apollo_scheduler_submit` / `apollo_job_await` /
-   `apollo_job_poll`). Translate each `apollo_status_t` into your
-   API's errors: an exception or a result value.
-5. **Validate in your layer.** Read ranges from the descriptor and
-   check arguments before calling, the way the Sun checker does
-   against the manifest.
-6. **Close in reverse order.** Stop the scheduler, then
-   `apollo_device_close()` each device (the core calls the
-   connector's `destroy` and frees it), then free the registry.
+1. **Link the aggregate library.** Link `libapollo` (the `apollo`
+   target) plus the drivers you want registered, such as Kasa or
+   Debug. Building from the repo root with CMake produces both.
+2. **Create a connector by name.** Call
+   `apollo_create_connector("debug")` while you develop. It returns
+   `NULL` when no driver has that name, so check for that first.
+3. **Initialize a light.** Call `apollo_light_init` with the host,
+   port, and connector.
+4. **Call the five commands.** Translate each `apollo_status_t` into
+   your API's errors: an exception or a result value.
+5. **Validate in your layer.** Check ranges before calling the core,
+   the way the Sun checker does.
 
 Verify with the debug driver first. It prints every command, so you
 can confirm your API builds the right calls with no bulb attached.
@@ -197,12 +183,9 @@ Point the same code at `"kasa"` when you are ready for real hardware.
 Sun scripts run on. The library owns the `dlopen` of `libapollo.so`
 and the ctypes bindings, and it translates C status codes into OCaml
 `(unit, string) result` values. Apps built on it never touch ctypes or
-FFI directly. Its calls mirror the C functions: `registry_new`,
-`load_plugin`/`load_directory`, `driver_info`, `open_device`,
-`close_device`, `invoke` (plus typed
-`on`/`off`/`brightness`/`hsv`/`color_temp` wrappers), `discover`, and
-the scheduler (`scheduler_new`, `submit`, `await_job`, `poll_job`,
-`cancel_job`, `release_job`, `cancel_all`, `scheduler_free`).
+FFI directly. Its calls mirror the C functions:
+`registry_new`, `load_plugin`, `open_device`, `invoke` (plus typed
+`on`/`off`/`brightness`/`hsv`/`color_temp` wrappers) and `discover`.
 
 The OCaml API is not special. It is one caller of the interface,
 which is the point: yours would be another.
