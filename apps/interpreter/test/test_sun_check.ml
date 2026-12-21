@@ -21,6 +21,34 @@ let contains haystack needle =
   in
   if n = 0 then true else loop 0
 
+let full_caps : Sun_check.capability list =
+  [
+    { id = "power"; args = [ (0, 1) ]; settle_ms = 0 };
+    { id = "brightness"; args = [ (0, 100) ]; settle_ms = 0 };
+    { id = "hsv"; args = [ (0, 360); (0, 100); (0, 100) ]; settle_ms = 0 };
+    { id = "color_temp"; args = [ (1800, 10000) ]; settle_ms = 0 };
+  ]
+
+let test_ctx : Sun_check.context =
+  {
+    drivers =
+      [
+        {
+          Sun_check.name = "debug";
+          endpoint_kind = "tcp-host";
+          default_port = Some 9999;
+          capabilities = full_caps;
+        };
+        {
+          Sun_check.name = "kasa";
+          endpoint_kind = "tcp-host";
+          default_port = Some 9999;
+          capabilities = full_caps;
+        };
+      ];
+    devices = [];
+  }
+
 let has_error prog substr =
   List.exists
     (fun (d : Sun_check.diagnostic) -> contains d.message substr)
@@ -51,34 +79,6 @@ let base_prog main =
     groups = [];
     main;
     range = r 1 0;
-  }
-
-let full_caps : Sun_check.capability list =
-  [
-    { id = "power"; args = [ (0, 1) ]; settle_ms = 0 };
-    { id = "brightness"; args = [ (0, 100) ]; settle_ms = 0 };
-    { id = "hsv"; args = [ (0, 360); (0, 100); (0, 100) ]; settle_ms = 0 };
-    { id = "color_temp"; args = [ (1800, 10000) ]; settle_ms = 0 };
-  ]
-
-let test_ctx : Sun_check.context =
-  {
-    drivers =
-      [
-        {
-          Sun_check.name = "debug";
-          endpoint_kind = "tcp-host";
-          default_port = Some 9999;
-          capabilities = full_caps;
-        };
-        {
-          Sun_check.name = "kasa";
-          endpoint_kind = "tcp-host";
-          default_port = Some 9999;
-          capabilities = full_caps;
-        };
-      ];
-    devices = [];
   }
 
 let () =

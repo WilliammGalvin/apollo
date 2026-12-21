@@ -50,6 +50,7 @@ let tokenize_all src =
     | Sun_parser.Parser.ID -> add (`Word "id")
     | Sun_parser.Parser.PORT -> add (`Word "port")
     | Sun_parser.Parser.SETTLE -> add (`Word "settle")
+    | Sun_parser.Parser.PARALLEL -> add (`Word "parallel")
     | Sun_parser.Parser.EOF -> stop := true
     | Sun_parser.Parser.NEWLINE | Sun_parser.Parser.INDENT
     | Sun_parser.Parser.DEDENT | Sun_parser.Parser.LBRACKET
@@ -154,7 +155,7 @@ let parse_string src =
                 :: !entries
             end
         | Some _, _ -> err driver_tok "@device using requires a driver string"
-        | None, _ -> err name_tok "@device requires a name")
+        | None, _ -> err name_tok "@device requires a name"))
     | _ -> err dtok "@device requires NAME using \"driver\" ..."
   in
   let handle_timing dtok args =
@@ -185,7 +186,7 @@ let parse_string src =
                       !entries)
         | Some _, _ ->
             err dur_tok "@timing settle requires a duration (e.g. 800ms)"
-        | None, _ -> err name_tok "@timing requires a device name")
+        | None, _ -> err name_tok "@timing requires a device name"))
     | _ -> err dtok "@timing requires NAME settle DURATION"
   in
   let handle_directive dtok args =

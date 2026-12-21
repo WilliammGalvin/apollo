@@ -54,7 +54,7 @@ let () =
           List.iter Thread.join threads;
           let dt = Unix.gettimeofday () -. t0 in
           Printf.printf "spike: 4 threads x 200ms batch: %.3fs\n%!" dt;
-          check "all spike threads completed" (Array.forall Fun.id results);
+          check "all spike threads completed" (Array.for_all Fun.id results);
           check "spike batch parallel (<0.6s, serialized would be ~0.8s)" (dt < 0.6));
       Apollo.registry_free registry);
   if !failures > 0 then (

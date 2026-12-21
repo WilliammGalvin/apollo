@@ -60,6 +60,7 @@ let tokenize_all src =
     | Sun_parser.Parser.ID -> add (`Word "id")
     | Sun_parser.Parser.PORT -> add (`Word "port")
     | Sun_parser.Parser.SETTLE -> add (`Word "settle")
+    | Sun_parser.Parser.PARALLEL -> add (`Word "parallel")
     | Sun_parser.Parser.EOF -> stop := true
     | Sun_parser.Parser.NEWLINE | Sun_parser.Parser.INDENT
     | Sun_parser.Parser.DEDENT | Sun_parser.Parser.LBRACKET
@@ -215,7 +216,7 @@ let parse src =
             | [ { kind = `Int n; _ } as t ] ->
                 if n < 0 || n > 65535 then
                   err t (Printf.sprintf "@default-port %d out of range" n)
-                else set_once default_port dtok name (Some n)
+                else set_once default_port dtok name n
             | _ -> err dtok "@default-port requires exactly one integer")
         | "threading" -> (
             match args with
@@ -272,7 +273,7 @@ let parse src =
           abi = Option.get !abi;
           endpoint_kind = Option.get !endpoint;
           default_port =
-            (match !default_port with Some p -> p | None -> None);
+            (match !default_port with Some p -> Some p | None -> None);
           threading = Option.get !threading;
           capabilities = List.rev !capabilities;
         }

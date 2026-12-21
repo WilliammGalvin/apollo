@@ -42,7 +42,7 @@ let () =
          && e.settle_ms = 10
      | _ -> false);
   (* atomic store: round-trip + corruption guard *)
-  let tmpdir = Filename.concat (Filename.temp_dir ()) "apollo-devices-test" in
+  let tmpdir = Filename.concat (Filename.temp_dir "" "") "apollo-devices-test" in
   (try Unix.mkdir tmpdir 0o755 with Unix.Unix_error _ -> ());
   let path = Filename.concat tmpdir "devices.sun" in
   (try Sys.remove path with Sys_error _ -> ());

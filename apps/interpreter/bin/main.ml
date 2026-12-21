@@ -95,7 +95,7 @@ let filter_runtime_mismatches ctx plugins =
     Sun_check.drivers =
       List.filter
         (fun (di : Sun_check.driver_info) -> not (List.mem di.name !bad))
-        ctx.drivers;
+        ctx.Sun_check.drivers;
   }
 
 let run_scene file =
@@ -204,7 +204,7 @@ let locate_probe () =
       | Some p -> Some p
       | None -> find_upward "build/tools/apollo-plugin-probe")
 
-let run_probe helper so_path json_path =
+let rec run_probe helper so_path json_path =
   let r_fd, w_fd = Unix.pipe () in
   match Unix.fork () with
   | 0 ->
@@ -227,7 +227,7 @@ let run_probe helper so_path json_path =
       else
         let ic = Unix.in_channel_of_descr r_fd in
         let line =
-          try In_channel.input_line ic with End_of_file -> ""
+          match In_channel.input_line ic with Some l -> l | None -> ""
         in
         In_channel.close ic;
         ignore (Unix.waitpid [] pid);

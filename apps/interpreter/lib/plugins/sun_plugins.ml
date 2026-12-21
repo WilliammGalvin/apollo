@@ -33,6 +33,16 @@ let discover dirs =
   let errs_rev = ref [] in
   let seen : (string, string) Hashtbl.t = Hashtbl.create 16 in
   let add_err folder msg = errs_rev := (folder, msg) :: !errs_rev in
+  let dirs =
+    let seen_dirs : (string, unit) Hashtbl.t = Hashtbl.create 16 in
+    List.filter
+      (fun d ->
+        if Hashtbl.mem seen_dirs d then false
+        else (
+          Hashtbl.add seen_dirs d ();
+          true))
+      dirs
+  in
   List.iter
     (fun dir ->
       let entries =
@@ -44,15 +54,19 @@ let discover dirs =
           let folder = Filename.concat dir entry in
           if is_directory folder then
             let manifest_path = Filename.concat folder "driver.sun" in
-            if not (Sys.file_exists manifest_path) then
-              add_err folder "missing driver.sun"
-            else
-              let src =
-                try read_file manifest_path
-                with Sys_error msg -> add_err folder msg; ""
-              in
-              if src <> "" then
-                match parse_manifest src with
+            (match Hashtbl.find_opt seen entry with
+            | Some prev ->
+                add_err folder (Printf.sprintf "shadowed by %s" prev)
+            | None ->
+                Hashtbl.add seen entry folder;
+                if not (Sys.file_exists manifest_path) then
+                  add_err folder "missing driver.sun"
+                else
+                  let src =
+                    try read_file manifest_path
+                    with Sys_error msg -> add_err folder msg; ""
+                  in
+                  match parse_manifest src with
                 | Error msgs ->
                     List.iter (add_err folder) msgs
                 | Ok m ->
@@ -62,30 +76,23 @@ let discover dirs =
                            "@driver '%s' does not match folder name '%s'"
                            m.driver_name entry)
                     else
-                      (match Hashtbl.find_opt seen m.driver_name with
-                      | Some prev ->
-                          add_err folder
-                            (Printf.sprintf "shadowed by %s" prev)
-                      | None ->
-                          Hashtbl.add seen m.driver_name folder;
-                          let info : Sun_check.driver_info =
-                            {
-                              name = m.driver_name;
-                              endpoint_kind = m.endpoint_kind;
-                              default_port = m.default_port;
-                              capabilities = m.capabilities;
-                            }
-                          in
-                          valid_rev :=
-                            {
-                              info;
-                              folder;
-                              plugin_path =
-                                Filename.concat folder m.plugin_file;
-                              errors = [];
-                              manifest = Some m;
-                            }
-                            :: !valid_rev))
+                      let info : Sun_check.driver_info =
+                        {
+                          name = m.driver_name;
+                          endpoint_kind = m.endpoint_kind;
+                          default_port = m.default_port;
+                          capabilities = m.capabilities;
+                        }
+                      in
+                      valid_rev :=
+                        {
+                          info;
+                          folder;
+                          plugin_path = Filename.concat folder m.plugin_file;
+                          errors = [];
+                          manifest = Some m;
+                        }
+                        :: !valid_rev))
         entries)
     dirs;
   (List.rev !valid_rev, List.rev !errs_rev)
@@ -117,13 +124,14 @@ let plugin_dirs () =
         String.split_on_char ':' v |> List.filter (fun s -> s <> "")
   in
   let xdg =
-    match Sys.getenv_opt "XDG_DATA_HOME" with
-    | Some home -> Filename.concat home "apollo/plugins"
+    let nonempty = function Some ("" as _v) -> None | v -> v in
+    match nonempty (Sys.getenv_opt "XDG_DATA_HOME") with
+    | Some home -> [ Filename.concat home "apollo/plugins" ]
     | None -> (
-        match Sys.getenv_opt "HOME" with
+        match nonempty (Sys.getenv_opt "HOME") with
         | Some home ->
-            Filename.concat home ".local/share/apollo/plugins"
-        | None -> ".local/share/apollo/plugins")
+            [ Filename.concat home ".local/share/apollo/plugins" ]
+        | None -> [])
   in
   let exe_dir =
     let exe = Sys.executable_name in
@@ -138,7 +146,7 @@ let plugin_dirs () =
     | _ -> Filename.concat exe_dir "../share/apollo/plugins"
   in
   let dev = match upward_lib_drivers () with Some d -> [ d ] | None -> [] in
-  from_env @ [ xdg; "plugins"; share ] @ dev
+  from_env @ xdg @ [ "plugins"; share ] @ dev
 
 let default_plugin_dirs = plugin_dirs
 
@@ -169,6 +177,10 @@ let json_escape s =
       | '"' -> Buffer.add_string b "\\\""
       | '\\' -> Buffer.add_string b "\\\\"
       | '\n' -> Buffer.add_string b "\\n"
+      | '\r' -> Buffer.add_string b "\\r"
+      | '\t' -> Buffer.add_string b "\\t"
+      | c when c < ' ' ->
+          Buffer.add_string b (Printf.sprintf "\\u%04x" (Char.code c))
       | c -> Buffer.add_char b c)
     s;
   Buffer.contents b

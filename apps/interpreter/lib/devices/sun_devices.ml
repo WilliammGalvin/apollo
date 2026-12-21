@@ -65,7 +65,7 @@ let format_entries entries =
   in
   String.concat "" lines
 
-let mkdir_p dir =
+let rec mkdir_p dir =
   if dir = "" || dir = "." then ()
   else begin
     let parent = Filename.dirname dir in
@@ -86,7 +86,7 @@ let save_atomic path entries =
   else
     let parent = Filename.dirname path in
     (try mkdir_p parent with Unix.Unix_error (_msg, _, _) ->
-      (* fall through; open below will surface the real error *));
+       (* fall through; open below will surface the real error *) ());
     let tmp = path ^ ".tmp." ^ string_of_int (Unix.getpid ()) in
     let result =
       try
@@ -96,7 +96,7 @@ let save_atomic path entries =
         Ok ()
       with
       | Sys_error msg -> Error msg
-      | Unix.Unix_error (msg, _, _) -> Error msg
+      | Unix.Unix_error (msg, _, _) -> Error (Unix.error_message msg)
     in
     (match result with
     | Ok () -> Ok ()

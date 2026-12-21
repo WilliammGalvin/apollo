@@ -2,7 +2,7 @@ open Sun_parser
 
 let digit = [%sedlex.regexp? '0' .. '9']
 let alpha = [%sedlex.regexp? 'a' .. 'z' | 'A' .. 'Z' | '_']
-let alnum = [%sedlex.regexp? digit | alpha | '.']
+let alnum = [%sedlex.regexp? digit | alpha | '.' | '-']
 
 (* Keywords are matched case-insensitively; identifier case is preserved
    (Q3: preserve identifier case + case-insensitive keywords). *)

@@ -25,10 +25,10 @@ let find_up rel = upward_find 8 rel (Sys.getcwd ())
 let apollo_bin () =
   let candidates =
     [
-      "apps/interpreter/_build/default/bin/apollo.exe";
-      "apps/interpreter/_build/default/bin/main.exe";
-      "_build/default/bin/apollo.exe";
+      "_build/default/apps/interpreter/bin/main.exe";
+      "_build/default/apps/interpreter/bin/apollo.exe";
       "_build/default/bin/main.exe";
+      "_build/default/bin/apollo.exe";
     ]
   in
   let rec pick = function
@@ -58,12 +58,22 @@ let contains_sub s sub =
   if n = 0 then true else loop 0
 
 let () =
+  (match find_up "build/libapollo.so" with
+  | Some p ->
+      let dir = Filename.dirname p in
+      let prev =
+        match Sys.getenv_opt "LD_LIBRARY_PATH" with
+        | Some v when v <> "" -> ":" ^ v
+        | _ -> ""
+      in
+      Unix.putenv "LD_LIBRARY_PATH" (dir ^ prev)
+  | None -> ());
   (match apollo_bin () with
   | None -> check "apollo binary exists (transition from sun)" false
   | Some bin ->
       check "apollo binary exists (transition from sun)" true;
       let tmp =
-        Filename.concat (Filename.temp_dir ()) "apollo-cli-test-plugins"
+        Filename.concat (Filename.temp_dir "" "") "apollo-cli-test-plugins"
       in
       let folder = Filename.concat tmp "fakeplug" in
       (try Unix.mkdir tmp 0o755 with Unix.Unix_error _ -> ());
@@ -116,7 +126,7 @@ let () =
         match status with Unix.WEXITED 0 -> true | _ -> false
       in
       let cfg =
-        Filename.concat (Filename.temp_dir ()) "apollo-cli-test-cfg"
+        Filename.concat (Filename.temp_dir "" "") "apollo-cli-test-cfg"
       in
       (try Unix.mkdir cfg 0o755 with Unix.Unix_error _ -> ());
       (match find_up "lib/drivers" with
@@ -171,7 +181,7 @@ let () =
            | Some cache_path ->
                let build_dir = Filename.dirname cache_path in
                let prefix =
-                 Filename.concat (Filename.temp_dir ()) "apollo-prefix-test"
+                 Filename.concat (Filename.temp_dir "" "") "apollo-prefix-test"
                in
                let _iout, _ist =
                  run_cmd
@@ -189,7 +199,7 @@ let () =
                       prefix prefix prefixed_bin)
                in
                check "prefixed apollo lists bundled kasa and debug"
-                 (contains_sub out9 "kasa" && contains_sub out9 "debug"))));
+                 (contains_sub out9 "kasa" && contains_sub out9 "debug")))));
   if !failures > 0 then (
     Printf.printf "%d check(s) failed\n%!" !failures;
     exit 1)

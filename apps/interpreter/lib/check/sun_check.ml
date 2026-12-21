@@ -233,7 +233,7 @@ let check_program (ctx : context) (prog : Ast.program) : diagnostic list =
                          device_name
                          (Option.value ~default:"?" driver_name)
                          verb cap_id)
-                | Some cap -> validate_args whats cap.args args)))
+                | Some cap -> validate_args whats cap.args args))))
       (target_device_names t)
   in
   let check_target (t : Ast.target) =

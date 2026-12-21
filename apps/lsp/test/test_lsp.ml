@@ -322,7 +322,7 @@ let () =
   (* --- Shared context: valid plugin checks clean despite a broken
          sibling folder; using the broken driver errors naming it --- *)
   let ptmp =
-    Filename.concat (Filename.temp_dir ()) "apollo-lsp-ctx-test"
+    Filename.concat (Filename.temp_dir "" "") "apollo-lsp-ctx-test"
   in
   let pfake = Filename.concat ptmp "fakeplug" in
   let pbroken = Filename.concat ptmp "brokenplug" in

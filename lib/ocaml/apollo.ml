@@ -8,7 +8,7 @@ let lib = Dl.dlopen ~filename:"libapollo.so" ~flags:[ Dl.RTLD_NOW ]
 type value_struct
 
 let value_t : value_struct structure typ = structure "apollo_value"
-let _integer = field value_t "integer" int32
+let _integer = field value_t "integer" int32_t
 let () = seal value_t
 
 type arg_range_struct
@@ -69,7 +69,7 @@ type registry = registry_struct structure ptr
 type device = device_struct structure ptr
 
 let apollo_registry_new_fn =
-  foreign ~from:lib "apollo_registry_new" (unit @-> returning (ptr registry_t))
+  foreign ~from:lib "apollo_registry_new" (void @-> returning (ptr registry_t))
 
 let apollo_registry_free_fn =
   foreign ~from:lib "apollo_registry_free" (ptr registry_t @-> returning void)
@@ -95,11 +95,14 @@ let apollo_device_invoke_fn =
   foreign ~from:lib "apollo_device_invoke"
     (ptr device_t @-> string @-> ptr value_t @-> int @-> returning int)
 
+module Discovery_sink =
+  (val (dynamic_funptr
+         (ptr void @-> string @-> string @-> int @-> returning void)))
+
 let apollo_device_discover_fn =
   foreign ~from:lib "apollo_device_discover"
-    (ptr registry_t @-> string
-     @-> funptr (ptr void @-> string @-> string @-> int @-> returning void)
-     @-> ptr void @-> returning int)
+    (ptr registry_t @-> string @-> Discovery_sink.t @-> ptr void
+     @-> returning int)
 
 let apollo_device_close_fn =
   foreign ~from:lib "apollo_device_close" (ptr device_t @-> returning void)
@@ -176,7 +179,10 @@ let check_status symbol status =
   else
     Error (Printf.sprintf "%s failed: %s (%d)" symbol (status_name status) status)
 
-let registry_new () = apollo_registry_new_fn ()
+let registry_new () =
+  let r = apollo_registry_new_fn () in
+  if is_null r then failwith "apollo_registry_new failed";
+  r
 let registry_free r = apollo_registry_free_fn r
 
 let load_plugin r path =
@@ -219,7 +225,7 @@ let driver_info r name =
             let rec loop2 a acc2 =
               if a >= argc then List.rev acc2
               else
-                let ar = !@(args_arr +@ a) in
+                let ar = CArray.get args_arr a in
                 loop2 (a + 1) ((getf ar _arg_min, getf ar _arg_max) :: acc2)
             in
             loop2 0 []
@@ -257,8 +263,7 @@ let invoke dev ~capability args =
   let n = List.length args in
   let arr = allocate_n value_t ~count:(max 1 n) in
   List.iteri
-    (fun i v ->
-      set (arr +@ i) (setf (!@(arr +@ i)) _integer (Int32.of_int v)))
+    (fun i v -> setf (!@(arr +@ i)) _integer (Int32.of_int v))
     args;
   check_status "apollo_device_invoke"
     (apollo_device_invoke_fn dev capability arr n)
@@ -277,22 +282,22 @@ type discovered = {
 
 let discover r driver =
   let results = ref [] in
-  let sink : (ptr void @-> string @-> string @-> int @-> returning void) funptr =
-    mk (fun _user name address port ->
-        results :=
-          { dsc_name = name; dsc_address = address; dsc_port = port }
-          :: !results)
-  in
-  let status = apollo_device_discover_fn r driver sink null in
-  match check_status "apollo_device_discover" status with
-  | Ok () -> Ok (List.rev !results)
-  | Error _ as e -> e
+  Discovery_sink.with_fun
+    (fun _user name address port ->
+      results :=
+        { dsc_name = name; dsc_address = address; dsc_port = port }
+        :: !results)
+    (fun sink ->
+      let status = apollo_device_discover_fn r driver sink null in
+      match check_status "apollo_device_discover" status with
+      | Ok () -> Ok (List.rev !results)
+      | Error _ as e -> e)
 
 let scheduler_new registry ~worker_count =
   let opts = make scheduler_options_t in
   setf opts _opt_worker_count worker_count;
   (* clock fields stay NULL (zeroed by [make]): production clocks *)
-  let s = apollo_scheduler_new_fn registry opts in
+  let s = apollo_scheduler_new_fn registry (addr opts) in
   if is_null s then failwith "apollo_scheduler_new failed";
   s
 
@@ -300,8 +305,7 @@ let submit scheduler dev ~capability args =
   let n = List.length args in
   let arr = allocate_n value_t ~count:(max 1 n) in
   List.iteri
-    (fun i v ->
-      set (arr +@ i) (setf (!@(arr +@ i)) _integer (Int32.of_int v)))
+    (fun i v -> setf (!@(arr +@ i)) _integer (Int32.of_int v))
     args;
   let handle = apollo_scheduler_submit_fn scheduler dev capability arr n in
   if is_null handle then

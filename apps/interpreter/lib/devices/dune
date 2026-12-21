@@ -1,3 +1,4 @@
 (library
  (name sun_devices)
+ (wrapped false)
  (libraries sun_parser sun_lexer sun_check unix))

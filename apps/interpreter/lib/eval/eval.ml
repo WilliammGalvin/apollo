@@ -213,7 +213,7 @@ let rec eval_expr env ~in_parallel = function
             forever ()
           in
           forever ())
-  | Parallel branches ->
+  | Parallel (branches, _) ->
       (* Fork-join: one thread per branch. The first real error sets
          the stop flag, cancels queued jobs scheduler-wide, and is
          re-raised after the join -- execution never continues past
@@ -222,7 +222,7 @@ let rec eval_expr env ~in_parallel = function
       let n = List.length branches in
       let results : exn option array = Array.make n None in
       let run_branch i branch =
-        try List.iter (eval_expr env ~in_parallel:true) branch
+        try eval_expr env ~in_parallel:true branch
         with e ->
           results.(i) <- Some e;
           Atomic.set stopped true;

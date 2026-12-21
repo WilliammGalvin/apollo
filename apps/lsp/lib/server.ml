@@ -181,6 +181,7 @@ let occurrences (prog : Sun_parser.Ast.program) =
         in
         target @ colour
     | Sun_parser.Ast.Loop (_, body, _) -> block_occs body
+    | Sun_parser.Ast.Parallel (branches, _) -> List.concat_map expr_occs branches
   in
   decl_occs @ member_occs @ block_occs prog.main
 
