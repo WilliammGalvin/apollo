@@ -1,0 +1,105 @@
+% In-depth concurrency scene (finite; debug + simulated_plug drivers).
+% Runnable as-is: no hardware, no `devices.sun` registration needed,
+% no `loop inf:` -- every branch below terminates and joins.
+%
+% Concepts demonstrated, in order:
+%   1. Capability-aware checking: verbs are validated against each
+%      driver's manifest. `plug_main` (simulated_plug, power-only)
+%      accepts `on`/`off` only -- `plug_main brightness 50` would be a
+%      checker error before anything runs.
+%   2. Sequential prologue/epilogue around fork-join `parallel:` blocks.
+%   3. Branch = one thread per top-level statement in the block;
+%      a `loop`, a single command, a `wait`, a `log`, and a nested
+%      `parallel:` are each one branch. `wait` pauses only its branch.
+%   4. Nested `parallel:` inside a `loop` branch (re-forks per iteration).
+%   5. A group command as a branch: submits all member jobs, awaits all.
+%   6. Same-device contention (Phase 3): two branches driving one
+%      device never overlap -- the scheduler serialises that device's
+%      jobs FIFO, and the device's `settle 200ms` gates its next job
+%      without blocking ready jobs on other devices.
+%   7. Fork-join barrier: statements after a `parallel:` block run only
+%      when the *slowest* branch finishes. (A `loop inf:` branch is legal
+%      but then the block joins only via error or SIGINT; SIGINT cancels
+%      queued jobs, awaits running ones, and exits 130.)
+%   8. First error anywhere cancels queued jobs, lets running ones
+%      finish, names the device, and aborts the whole program (Q8).
+
+@device lamp_left using "debug"
+@device lamp_right using "debug"
+@device lamp_ceiling using "debug"
+@device stage using "debug" settle 200ms
+@device plug_main using "simulated_plug"
+
+@color warm = rgb 255 180 80
+@color cool = rgb 120 180 255
+@color sunset = rgb 255 100 40
+
+% Flat groups only, declared order = expansion order.
+@group all_lights = [lamp_left, lamp_right, lamp_ceiling]
+
+start:
+  % ---- Phase 1: sequential setup (one thing at a time) ----
+  log "phase 1: sequential setup"
+  all_lights on
+  lamp_left hsv warm
+  lamp_right temp 2700
+  lamp_ceiling brightness 40
+  plug_main on
+
+  % ---- Phase 2: main parallel show ----
+  % Four branches run concurrently; the block joins at the end.
+  log "phase 2: parallel show (4 branches)"
+  parallel:
+    % Branch A (longest, ~1.2s): ramp lamp_left up, twice.
+    % Statements inside a branch run sequentially in that branch.
+    loop 2:
+      lamp_left brightness 30
+      wait 200ms
+      lamp_left brightness 65
+      wait 200ms
+      lamp_left brightness 100
+      wait 200ms
+    % Branch B (~0.6s): pulse lamp_right out of phase with A.
+    loop 3:
+      lamp_right brightness 80
+      wait 100ms
+      lamp_right brightness 20
+      wait 100ms
+    % Branch C: nested fork-join per iteration, plus a power-only plug.
+    % `plug_main on/off` is valid; any light verb on it would not be.
+    loop 2:
+      parallel:
+        lamp_ceiling hsv sunset
+        plug_main on
+        lamp_right brightness 90
+      wait 250ms
+      parallel:
+        lamp_ceiling hsv cool
+        plug_main off
+      wait 250ms
+    % Branch D: one group command. Inside `parallel:` it submits all
+    % member jobs then awaits them all (outside, members would run
+    % strictly one-at-a-time in declaration order).
+    all_lights temp 3200
+
+  % ---- Phase 3: same-device contention + settle gate ----
+  % Two branches hammer `stage`; the scheduler serialises its jobs
+  % FIFO (never overlapping) and enforces settle 200ms after each.
+  % The uncontended `lamp_right` job is not blocked by stage's gate.
+  log "phase 3: contention on stage (settle 200ms)"
+  parallel:
+    loop 3:
+      stage brightness 30
+      wait 120ms
+    loop 3:
+      stage brightness 70
+      wait 120ms
+    lamp_right brightness 55
+
+  % ---- Phase 4: barrier released, sequential teardown ----
+  % Reached only after every branch above has completed.
+  log "phase 4: joined -- sequential teardown"
+  all_lights brightness 100
+  all_lights off
+  plug_main off
+  log "done"

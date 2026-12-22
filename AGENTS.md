@@ -38,9 +38,12 @@ Apps must not duplicate FFI, loader, or discovery logic.
 - `apps/docs` — Docusaurus documentation site (`@apollo/docs`); the site
   config, theme, and homepage live here, while the pages themselves live in
   `docs/` (see the documentation-site decision below).
-- `docs/` — every documentation page in one tree: `intro.md`,
-  `quickstart.md`, `sun-examples.md`, `architecture.md`, `apis.md`,
-  `editors.md`, `drivers-and-c-interface.md`, and `sun-language.md`
+- `docs/` — every documentation page in one tree (user-docs overhaul,
+  2026-12-22): `intro.md`, `quickstart.md`, `drivers-and-devices.md`,
+  `editors.md`, `sun-examples.md`, `groups-waits-loops.md`,
+  `parallel-scenes.md`, `architecture.md`,
+  `scheduler-and-concurrency.md`, `add-your-own-device.md`, and
+  `sun-language.md`
   (canonical Sun spec: token table, grammar, ranges, semantics), served by
   a single docs instance under `/docs/`. `docs/superpowers/` holds
   contributor plans and specs and is excluded from the site build by the

@@ -9,12 +9,11 @@ slug: /sun-language
 Sun is Apollo's scene language for devices. A program declares
 devices, colors, and groups, then runs one `start:` block of
 commands, waits, loops, and parallel branches, in order.
-Commands name capabilities (`on`, `brightness`, `hsv`, `temp`); a
-driver translates each capability into its device's protocol.
-Lights are the flagship device class, and the examples below use
-them, but the rules are stated for devices generally: a verb is
-valid only when the target device's driver declares that
-capability.
+Commands name capabilities (`on`, `brightness`, `hsv`, `temp`). A
+driver translates each capability into its device's protocol. The
+examples below use lights, but the rules are stated for devices
+generally. A verb is valid only when the target device's driver
+declares that capability.
 
 Use this page for the exact rules: what text the lexer accepts, what
 grammar a program must follow, which values are in range, and what
@@ -167,7 +166,7 @@ grammar:
   discovered from plugin manifests (`apollo plugins list`); there is
   no hard-coded driver list. A registered reference must name a
   device in `devices.sun` (see Device registry below), and that
-  device's driver must be discovered and valid — otherwise checking
+  device's driver must be discovered and valid. Otherwise checking
   fails before any device is contacted, naming the plugin problem.
 - An inline `@device` name may not collide with a registered device
   name. Endpoint requirements follow the driver's manifest: an
@@ -225,29 +224,9 @@ result is never trusted by `apollo run`.
   a `parallel:` block (below).
 - A group command expands to its member devices at command time, in
   group declaration order.
-- `parallel:` is fork-join: each top-level statement in the indented
-  block is a branch running concurrently (one thread per branch);
-  the block completes when every branch completes, then sequential
-  execution resumes. `parallel:` blocks nest. `wait` pauses only its
-  own branch. Two branches may target the same device — the
-  scheduler serializes that device's jobs.
-- Inside a branch, a group command submits all member jobs, then
-  awaits them all. Outside `parallel:`, group members run one at a
-  time in declaration order (submit, await, next).
-- Every device command goes through the C scheduler: jobs for one
-  device run FIFO and never overlap; across devices, ready devices
-  are served round-robin. A capability's `settle` is the minimum gap
-  *after* that capability's job completes successfully; the next job to the same
-  device waits until `last completion + max(previous capability
-  settle, device settle)` (no gate before the first job). A gated
-  device never blocks ready ones. See `drivers-and-c-interface.md`.
-- First error in a branch cancels that branch's and the block's
-  queued jobs, lets running jobs finish, names the device, and aborts
-  the whole program — execution does not continue after the block.
-  `loop inf:` inside a branch is permitted; such a block then joins
-  only via error or interrupt.
-- Interrupting (`SIGINT`) cancels queued jobs, wakes branch sleeps,
-  awaits running jobs, and exits with status 130.
+- Statements inside a `parallel:` block run concurrently. See
+  [Concurrency](#concurrency) for branch, scheduler, settle, and
+  failure rules.
 - `wait <duration>` pauses for that duration, converted to
   milliseconds.
 - `loop <n>:` repeats its indented block `n` times. `loop 0:` never
@@ -264,6 +243,55 @@ result is never trusted by `apollo run`.
 - Device failures during execution are errors, not silent successes.
   A group command aborts on the first failing member and names the
   device.
+
+## Concurrency
+
+Sun is sequential by default. A `parallel:` block is the one place
+where statements run at the same time:
+
+```sun
+@device A using "debug"
+@device B using "debug"
+start:
+  parallel:
+    A on
+    loop 3:
+      B brightness 50
+      wait 100ms
+  log "done"
+  A off
+```
+
+`parallel:` is fork-join. Each top-level statement in the indented
+block is a branch, running concurrently on its own thread; the
+statements inside a branch still run sequentially. The block
+completes when every branch completes — the slowest branch sets the
+join time — then sequential execution resumes after the block, so
+`log "done"` above prints only after both branches finish.
+`parallel:` blocks nest: a nested block inside a branch forks again
+each time the branch reaches it. `wait` pauses only its own branch.
+A `loop inf:` branch is permitted; such a block then joins only via
+error or interrupt.
+
+Every device command, sequential or parallel, goes through the C
+scheduler as a job:
+
+| Situation | Rule |
+|---|---|
+| Two jobs for the same device | Run FIFO and never overlap, even from different branches |
+| Jobs for different devices | Run concurrently; ready devices are served round-robin |
+| A group command inside a branch | Submits all member jobs, then awaits them all |
+| A group command outside `parallel:` | Members run one at a time in declaration order (submit, await, next) |
+| After a capability job completes | The device's next job waits until `last completion + max(previous capability settle, device settle)`; no gate before the first job. A gated device never blocks ready ones |
+| First error in any branch | Cancels that branch's and the block's queued jobs, lets running jobs finish, names the device, and aborts the whole program. Execution does not continue after the block |
+| Interrupt (`SIGINT`) | Cancels queued jobs, wakes branch sleeps, awaits running jobs, and exits with status 130 |
+
+Settle is the minimum gap *after* a capability's job completes
+successfully. Two branches may therefore target the same device:
+their jobs serialize in submission order, and the settle gate spaces
+them out without holding up jobs on other devices. See
+[Scheduler & concurrency](./scheduler-and-concurrency.md) for these
+rules at work in a running scene.
 
 ## Non-goals
 
@@ -350,7 +378,7 @@ so the language, the tools, and this reference stay in step.
   extension. There is no `--check` mode.
 - **Q12** npm: root workspaces, `@apollo/<name>` packages; the only
   workspace package is `@apollo/docs` (the documentation site).
-- **Q13/Q15** Interfaces: Sun has no HTTP API — no dashboard URL and
+- **Q13/Q15** Interfaces: Sun has no HTTP API, no dashboard URL, and
   no HTTP status contract. The interfaces are the `apollo` CLI, the
   C/OCaml APIs, and `sun-lsp`.
 - **Q14** License holder: William Galvin (2026), MIT.

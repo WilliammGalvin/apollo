@@ -1,6 +1,9 @@
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import {themes} from 'prism-react-renderer';
+import {
+  apolloDarkTheme,
+  apolloLightTheme,
+} from './src/theme/prismThemes';
 
 const config: Config = {
   title: 'Apollo',
@@ -43,11 +46,14 @@ const config: Config = {
           include: [
             'intro.md',
             'quickstart.md',
+            'drivers-and-devices.md',
             'sun-examples.md',
+            'groups-waits-loops.md',
+            'parallel-scenes.md',
             'sun-language.md',
             'architecture.md',
-            'drivers-and-c-interface.md',
-            'apis.md',
+            'scheduler-and-concurrency.md',
+            'add-your-own-device.md',
             'editors.md',
           ],
           exclude: ['superpowers/**'],
@@ -86,8 +92,11 @@ const config: Config = {
     // clashing with the paper background). The matching canvas colors come
     // from --prism-background-color in src/css/custom.css.
     prism: {
-      theme: themes.github,
-      darkTheme: themes.dracula,
+      // Project themes fitted to the paper canvases (src/theme/
+      // prismThemes.ts): every token token-meets AA on its canvas,
+      // unlike the preset github theme on the tinted light ground.
+      theme: apolloLightTheme,
+      darkTheme: apolloDarkTheme,
     },
     colorMode: {
       defaultMode: 'light',
@@ -124,8 +133,24 @@ const config: Config = {
               to: '/docs/quickstart',
             },
             {
+              label: 'Drivers & devices',
+              to: '/docs/drivers-and-devices',
+            },
+            {
+              label: 'Editors & LSP',
+              to: '/docs/editors',
+            },
+            {
               label: 'Write Sun scenes',
               to: '/docs/sun-examples',
+            },
+            {
+              label: 'Groups, waits & loops',
+              to: '/docs/groups-waits-loops',
+            },
+            {
+              label: 'Parallel scenes',
+              to: '/docs/parallel-scenes',
             },
             {
               label: 'Sun language reference',
@@ -136,16 +161,12 @@ const config: Config = {
               to: '/docs/architecture',
             },
             {
-              label: 'Drivers and the C interface',
-              to: '/docs/drivers-and-c-interface',
+              label: 'Scheduler & concurrency',
+              to: '/docs/scheduler-and-concurrency',
             },
             {
-              label: 'APIs',
-              to: '/docs/apis',
-            },
-            {
-              label: 'Editors and LSP',
-              to: '/docs/editors',
+              label: 'Add your own device',
+              to: '/docs/add-your-own-device',
             },
           ],
         },
