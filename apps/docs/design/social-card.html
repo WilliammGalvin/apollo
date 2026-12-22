@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    width:1200px; height:630px; overflow:hidden;
+    font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+    background:
+      radial-gradient(circle at 88% -10%, rgba(249,202,36,.55) 0%, rgba(249,202,36,0) 46%),
+      #fefae9;
+    color:#23231f;
+    display:flex; align-items:stretch;
+    padding:60px 72px;
+  }
+  .left { width:545px; display:flex; flex-direction:column; }
+  .brand { display:flex; align-items:center; gap:14px; }
+  .brand svg { width:46px; height:46px; }
+  .brand span { font-size:31px; font-weight:700; letter-spacing:-.01em; }
+  h1 { margin-top:64px; font-size:67px; line-height:1.06; font-weight:700; letter-spacing:-.022em; }
+  h1 .sun { color:#b07d00; }
+  .rule { width:58px; height:6px; border-radius:3px; background:#b07d00; margin:30px 0 26px; }
+  .sub { font-size:25px; line-height:1.45; color:#5f6252; max-width:470px; }
+  .url { margin-top:auto; font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace; font-size:20px; color:#856400; }
+  .window {
+    margin-left:auto; width:472px; align-self:center;
+    background:#201f1e; border-radius:16px; overflow:hidden;
+    box-shadow:0 24px 48px rgba(28,25,23,.28);
+  }
+  .bar {
+    display:flex; align-items:center; gap:8px;
+    padding:14px 20px; border-bottom:1px solid #292524;
+  }
+  .dot { width:12px; height:12px; border-radius:50%; background:#44403c; }
+  .dot.on { background:#ffdf6b; }
+  .fname { margin-left:10px; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:16px; color:#a8a29e; }
+  .chip {
+    margin-left:auto; font-family:ui-monospace,Menlo,Consolas,monospace; font-size:14px; font-weight:600;
+    padding:3px 12px; border:1px solid #44403c; border-radius:999px; color:#a8a29e;
+  }
+  pre {
+    padding:24px 28px 28px;
+    font-family:ui-monospace,'SF Mono',Menlo,Consolas,monospace;
+    font-size:17.5px; line-height:1.62; color:#faf6ef; white-space:pre;
+  }
+  .k { color:#ffdf6b; }
+  .s { color:#ffe98a; }
+  .dim { color:#a8a29e; }
+</style>
+</head>
+<body>
+  <div class="left">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" fill="none">
+        <path d="M7 14a5 5 0 0 1 10 0Z" fill="#b07d00"/>
+        <path d="M3 14h18M6.5 18.5h11" stroke="#b07d00" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M12 5.5V2.8M7.8 7 5.9 5.1M16.2 7l1.9-1.9M4.6 11H2.4M21.6 11h-2.2" stroke="#d99a00" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+      <span>Apollo</span>
+    </div>
+    <h1>Control devices<br>with the <span class="sun">Sun</span>.</h1>
+    <div class="rule"></div>
+    <p class="sub">A driver system for Sun scripts — plugins, a round-robin scheduler, and drivers written in C.</p>
+    <p class="url">apollo.williamgalvin.me</p>
+  </div>
+  <div class="window">
+    <div class="bar">
+      <span class="dot on"></span><span class="dot"></span><span class="dot"></span>
+      <span class="fname">finite.sun</span>
+      <span class="chip">Sun</span>
+    </div>
+    <pre><span class="k">@device</span> A <span class="k">using</span> <span class="s">"debug"</span>
+<span class="k">@device</span> B <span class="k">using</span> <span class="s">"debug"</span>
+<span class="k">@color</span> warm = <span class="k">rgb</span> 255 180 80
+<span class="k">@group</span> all = [A, B]
+<span class="k">start:</span>
+  <span class="k">log</span> <span class="s">"finite example"</span>
+  all <span class="k">on</span>
+  A <span class="k">hsv</span> warm
+  <span class="k">wait</span> 500ms
+  <span class="k">loop</span> 3:
+    A <span class="k">brightness</span> 80
+    <span class="k">wait</span> 0s
+  all <span class="k">off</span></pre>
+  </div>
+</body>
+</html>
