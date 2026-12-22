@@ -86,7 +86,7 @@ const config: Config = {
 
   themeConfig: {
     // Default social card for link unfurls (1200x630, static/img/).
-    image: 'img/social-card.png',
+    image: 'img/social-card-v2.png',
     // Code highlighting must follow the paper/ink theme: a light theme in
     // light mode (the preset default renders a dark palette in both modes,
     // clashing with the paper background). The matching canvas colors come
