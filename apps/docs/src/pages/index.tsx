@@ -6,48 +6,60 @@ const entries = [
   {
     title: "Quickstart",
     to: "/docs/quickstart",
-    text: "Install, build, and run your first scene.",
+    text: "Install, build, and run your first scene — no bulb required.",
     go: "Start building",
   },
   {
-    title: "Sun language reference",
-    to: "/docs/sun-language",
-    text: "Grammar, tokens, ranges, and execution rules.",
-    go: "Look up the rules",
+    title: "Write Sun scenes",
+    to: "/docs/sun-examples",
+    text: "Declare devices and colors, then run one block of commands.",
+    go: "Learn by example",
   },
   {
-    title: "APIs",
-    to: "/docs/apis",
-    text: "The OCaml API over the C core.",
-    go: "See the API",
+    title: "Drivers & devices",
+    to: "/docs/drivers-and-devices",
+    text: "The drivers Apollo ships with, and how to register a device.",
+    go: "Meet the drivers",
+  },
+  {
+    title: "Parallel scenes",
+    to: "/docs/parallel-scenes",
+    text: "Branches run at the same time and join when the slowest finishes.",
+    go: "See concurrency",
   },
 ];
 
 // The full apps/interpreter/examples/finite.sun scene (comment lines
-// omitted) and the exact output of `make run` on it.
+// omitted) and the output of `make run` on it. Debug lines carry
+// elapsed milliseconds from the first command, so the scene's
+// 500ms wait shows as the jump to +506ms. Exact millisecond values
+// can differ by a few ms between runs.
 const outputLines = [
   "finite example",
-  "[DEBUG] 127.0.0.1:9999 -> light on",
-  "[DEBUG] 127.0.0.1:9999 -> light on",
-  "[DEBUG] 127.0.0.1:9999 -> hsv 34 69 100",
-  "[DEBUG] 127.0.0.1:9999 -> hsv 120 100 100",
-  "[DEBUG] 127.0.0.1:9999 -> brightness 50",
-  "[DEBUG] 127.0.0.1:9999 -> brightness 80",
-  "[DEBUG] 127.0.0.1:9999 -> brightness 80",
-  "[DEBUG] 127.0.0.1:9999 -> brightness 80",
-  "[DEBUG] 127.0.0.1:9999 -> light off",
-  "[DEBUG] 127.0.0.1:9999 -> light off",
+  "[DEBUG +0ms] :0 -> light on",
+  "[DEBUG +1ms] :0 -> light on",
+  "[DEBUG +2ms] :0 -> hsv 34 69 100",
+  "[DEBUG +3ms] :0 -> hsv 120 100 100",
+  "[DEBUG +4ms] :0 -> brightness 50",
+  "[DEBUG +506ms] :0 -> brightness 80",
+  "[DEBUG +507ms] :0 -> brightness 80",
+  "[DEBUG +508ms] :0 -> brightness 80",
+  "[DEBUG +509ms] :0 -> light off",
+  "[DEBUG +510ms] :0 -> light off",
 ];
 
 function renderOutputLine(line: string): ReactNode {
-  const marker = "[DEBUG] ";
-  if (!line.startsWith(marker)) {
+  const close = line.indexOf("] ");
+  if (!line.startsWith("[DEBUG") || close === -1) {
     return <span className="apollo-home-out-log">{line}</span>;
   }
-  const [address, command] = line.slice(marker.length).split(" -> ");
+  const stamp = line.slice(0, close + 1);
+  const [address, command] = line.slice(close + 2).split(" -> ");
   return (
     <>
-      <span className="apollo-home-out-dim">[DEBUG] {address} -&gt;</span>{" "}
+      <span className="apollo-home-out-dim">
+        {stamp} {address} -&gt;
+      </span>{" "}
       {command}
     </>
   );
@@ -57,7 +69,7 @@ export default function Home(): ReactNode {
   return (
     <Layout
       title="Apollo"
-      description="Control smart lights with Sun scripts"
+      description="Control devices with Sun scripts and pluggable drivers"
     >
       <main className="apollo-home">
         <section
@@ -65,45 +77,59 @@ export default function Home(): ReactNode {
           aria-labelledby="apollo-home-title"
         >
           <div className="apollo-home-copy">
-            <h1 id="apollo-home-title">Home lighting DSL and API</h1>
+            <h1 id="apollo-home-title">
+              Control devices with the{" "}
+              <span className="apollo-home-sun">Sun</span>.
+            </h1>
             <p className="apollo-home-lede">
-              Do you want to be Tony Stark? Do you want the power of the{" "}
-              <i>sun</i> on your computer? Apollo is my overengineered DSL and
-              API: a powerful driver system built for many device types, and a
-              small C interface that lets any library connect to all of them.
-              You declare your lights in the Sun language and Apollo sends each
-              command through the driver to your bulbs.
+              Do you want to be <i>Tony Stark</i>, with the power of the sun on
+              your computer?
+              Apollo is a driver system for Sun scripts. Declare your
+              devices, write commands in order, and plugin drivers translate
+              each command into its device's own protocol, checked against
+              what they declare before anything runs.
             </p>
             <div className="apollo-home-actions">
               <Link className="apollo-home-primary" to="/docs/quickstart">
-                Run the example
+                Run your first scene
               </Link>
               <Link className="apollo-home-secondary" to="/docs/sun-examples">
-                Read a scene line by line
+                See an example scene
               </Link>
             </div>
           </div>
-          <figure className="apollo-home-figure">
+          <figure
+            className="apollo-home-figure"
+            aria-label="Finite Sun scene and the debug driver output"
+          >
             <div className="apollo-home-window">
-              <div className="apollo-home-window-bar" aria-hidden="true">
-                <span className="apollo-home-dot apollo-home-dot-on" />
-                <span className="apollo-home-dot" />
-                <span className="apollo-home-dot" />
+              <div className="apollo-home-window-bar">
+                <span
+                  className="apollo-home-dot apollo-home-dot-on"
+                  aria-hidden="true"
+                />
+                <span className="apollo-home-dot" aria-hidden="true" />
+                <span className="apollo-home-dot" aria-hidden="true" />
                 <span className="apollo-home-window-name">finite.sun</span>
                 <span className="apollo-home-window-lang">Sun</span>
               </div>
               <div className="apollo-home-window-body">
                 <div className="apollo-home-pane">
-                  <h2>Scene</h2>
-                  <pre>
+                  <p className="apollo-home-pane-title">Scene</p>
+                  <pre
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Sun scene"
+                    className="apollo-home-pane-pre"
+                  >
                     <code>
-                      <span className="tok-k">@device</span> A [{" "}
-                      <span className="tok-s">&quot;127.0.0.1&quot;</span>,
-                      9999, <span className="tok-s">&quot;debug&quot;</span> ]
+                      <span className="tok-k">@device</span> A{" "}
+                      <span className="tok-k">using</span>{" "}
+                      <span className="tok-s">&quot;debug&quot;</span>
                       {"\n"}
-                      <span className="tok-k">@device</span> B [{" "}
-                      <span className="tok-s">&quot;127.0.0.1&quot;</span>,
-                      9999, <span className="tok-s">&quot;debug&quot;</span> ]
+                      <span className="tok-k">@device</span> B{" "}
+                      <span className="tok-k">using</span>{" "}
+                      <span className="tok-s">&quot;debug&quot;</span>
                       {"\n"}
                       <span className="tok-k">@color</span> warm ={" "}
                       <span className="tok-k">rgb</span> 255 180 80{"\n"}
@@ -134,8 +160,15 @@ export default function Home(): ReactNode {
                   </pre>
                 </div>
                 <div className="apollo-home-pane">
-                  <h2>What the debug driver prints</h2>
-                  <pre>
+                  <p className="apollo-home-pane-title">
+                    What the debug driver prints
+                  </p>
+                  <pre
+                    tabIndex={0}
+                    role="region"
+                    aria-label="Debug driver output"
+                    className="apollo-home-pane-pre apollo-home-pane-pre--wrap"
+                  >
                     <code>
                       {outputLines.map((line, index) => (
                         <span key={index}>

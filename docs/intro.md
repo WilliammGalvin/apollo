@@ -2,38 +2,33 @@
 id: intro
 title: Apollo overview
 slug: /intro
+description: What Apollo is, how drivers fit in, and where to start.
 ---
 
 # Apollo overview
 
-Want the power of the sun on your computer? Apollo is my overengineered
-home lighting DSL and API. This repo currently contains one way to
-control your lights:
+Apollo controls devices through Sun scripts. You declare the
+devices you want to use, then write one block of commands. A driver
+turns each command into that device's own protocol.
 
-- a **Sun script**: declare your lights, then run one block of commands
+A driver declares what its devices can do. For a light, those
+capabilities are power, brightness, and color temperature. A plug
+might declare only power. Any device whose driver declares a
+capability can be used the same way, so the examples here use
+lights, but nothing about Apollo stops at lights.
 
-A driver does the hardware-specific work at the bottom, one per kind of
-bulb and connection. Apollo ships the Kasa driver, which sends commands
-to TP-Link bulbs over Wi-Fi. It also ships a debug driver, which only
-prints commands instead of sending them. That is handy when you have no
-bulb at hand: the examples here use it, so you can try everything first
-and light up a real bulb after.
+Apollo ships three drivers: Kasa, for TP-Link bulbs over Wi-Fi; a
+debug driver, which prints a timestamped copy of each command
+instead of sending it; and a simulated plug, which accepts only
+power commands and never talks to hardware. You can run every
+example on this site with no device attached.
 
 ## Where to start
 
 - Set Apollo up and run your first scene: [Quickstart](./quickstart.md)
-- Learn Sun by reading an annotated scene: [Write Sun scenes](./sun-examples.md)
-- Look up exact grammar and limits: [Sun language reference](./sun-language.md)
-
-How the pieces fit together is on the [Architecture](./architecture.md)
-page. How drivers and the C interface work, and how to build your own
-API on them, is on [Drivers and the C interface](./drivers-and-c-interface.md).
-The [APIs](./apis.md) page describes the OCaml API. Editor setup is
-on the [Editors and LSP](./editors.md) page.
-
-## Two limits to know about
-
-- Kasa support covers the legacy port 9999 protocol only.
-- This is release `1.0.0-beta.1`. The
-  [changelog](https://github.com/WilliammGalvin/apollo/blob/main/CHANGELOG.md)
-  lists what shipped in each release.
+- Put a real bulb, or a driver of your own, to work:
+  [Drivers & devices](./drivers-and-devices.md)
+- Learn Sun by reading annotated scenes:
+  [Write Sun scenes](./sun-examples.md)
+- Look up exact grammar and limits:
+  [Sun language reference](./sun-language.md)

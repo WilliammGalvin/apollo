@@ -1,26 +1,39 @@
 /**
  * Apollo docs theme: "paper & ink, but it knows it's paper & ink".
- * Infima token values verbatim from the Branding & Theming section of
- * docs/superpowers/plans/2026-12-19-docusaurus-site.md.
+ * Light palette 2026-12-21: primary ramp identical to dark mode's
+ * (#ffd02e family, owner request); ground is a #f9ca24 tint (#fefae9).
+ * Text-bearing roles (links, menu, headline, row links) are pinned to
+ * dark shades of the same family — see the token comments in :root.
+ * Dark palette unchanged.
  * No webfonts: serif system stack for display headings, system sans body.
  */
 
 :root {
-  --ifm-color-primary: #b45309;
-  --ifm-color-primary-dark: #92400e;
-  --ifm-color-primary-darker: #78350f;
-  --ifm-color-primary-darkest: #451a03;
-  --ifm-color-primary-light: #d97706;
-  --ifm-color-primary-lighter: #f59e0b;
-  --ifm-color-primary-lightest: #fbbf24;
-  --ifm-background-color: #fdfcf9;
-  --ifm-background-surface-color: #fdfcf9;
-  --ifm-font-color-base: #1c1917;
-  --ifm-font-color-secondary: #57534e;
+  /* Primary ramp identical to dark mode (owner request 2026-12-21).
+     #ffd02e as small text on cream is 1.40:1, so link/menu/hover text
+     roles are pinned to dark shades of the same family (#856400,
+     5.25:1) instead of var(--ifm-color-primary). */
+  --ifm-color-primary: #ffd02e;
+  --ifm-color-primary-dark: #f5b301;
+  --ifm-color-primary-darker: #d99a00;
+  --ifm-color-primary-darkest: #b07d00;
+  --ifm-color-primary-light: #ffdf6b;
+  --ifm-color-primary-lighter: #ffe98a;
+  --ifm-color-primary-lightest: #fff3c4;
+  --ifm-link-color: #856400;
+  --ifm-link-hover-color: #6e5500;
+  --ifm-menu-color-active: #856400;
+  --ifm-menu-color-background-active: rgba(249, 202, 36, 0.18);
+  --ifm-breadcrumb-color-active: #856400;
+  --ifm-pagination-nav-color-hover: #856400;
+  --ifm-background-color: #fefae9;
+  --ifm-background-surface-color: #fffdf4;
+  --ifm-font-color-base: #23231f;
+  --ifm-font-color-secondary: #5f6252;
   --ifm-color-success: #065f46;
   --ifm-color-danger: #b91c1c;
   --ifm-color-warning: #d97706;
-  --ifm-color-info: #57534e;
+  --ifm-color-info: #5f6252;
 
   --ifm-font-family-base: -apple-system, 'Segoe UI', system-ui, sans-serif;
   --ifm-heading-font-family: Georgia, 'Times New Roman', serif;
@@ -31,24 +44,34 @@
   --ifm-global-radius: 8px;
   --ifm-button-border-radius: 999px;
 
-  --ifm-navbar-background-color: #fdfcf9;
-  --ifm-footer-background-color: #1c1917;
-  --ifm-footer-color: #fdfcf9;
-  --ifm-footer-link-color: #fdfcf9;
+  --ifm-navbar-background-color: #fefae9;
+  --ifm-footer-background-color: #23231f;
+  --ifm-footer-color: #fefae9;
+  --ifm-footer-link-color: #fefae9;
 
-  --prism-background-color: #faf6ef;
-  --ifm-code-background: #faf6ef;
-  --apollo-hairline: #e7e5e4;
+  --prism-background-color: #fdf6da;
+  --ifm-code-background: #fdf6da;
+  /* Inline code: quieter than the block canvas, ink text (13.83:1). */
+  --apollo-inline-code-bg: #faf0cd;
+  --apollo-inline-code-color: #23231f;
+  --apollo-inline-code-border: #e6d194;
+  /* Hairlines double as component boundaries (navbar, code-block
+     frames), so they meet the 3:1 non-text contrast against the
+     grounds they sit on: #b07d00 is 3.47:1 on the cream ground. */
+  --apollo-hairline: #b07d00;
+  /* Search plugin focus ring: Infima's default falls back to
+     --ifm-color-primary (#ffd02e, 1.40:1 on cream) at offset 0. */
+  --search-local-input-active-border-color: #856400;
 }
 
 [data-theme='dark'] {
-  --ifm-color-primary: #f59e0b;
-  --ifm-color-primary-dark: #d97706;
-  --ifm-color-primary-darker: #b45309;
-  --ifm-color-primary-darkest: #92400e;
-  --ifm-color-primary-light: #fbbf24;
-  --ifm-color-primary-lighter: #fcd34d;
-  --ifm-color-primary-lightest: #fde68a;
+  --ifm-color-primary: #ffd02e;
+  --ifm-color-primary-dark: #f5b301;
+  --ifm-color-primary-darker: #d99a00;
+  --ifm-color-primary-darkest: #b07d00;
+  --ifm-color-primary-light: #ffdf6b;
+  --ifm-color-primary-lighter: #ffe98a;
+  --ifm-color-primary-lightest: #fff3c4;
   --ifm-background-color: #1c1917;
   --ifm-background-surface-color: #292524;
   --ifm-font-color-base: #e7e5e4;
@@ -56,12 +79,12 @@
 
   --ifm-navbar-background-color: #1c1917;
   --ifm-footer-background-color: #1c1917;
-  --ifm-footer-link-hover-color: #fbbf24;
+  --ifm-footer-link-hover-color: #ffdf6b;
 
   /* Semantic colors: the light-mode values are unreadable on charcoal. */
   --ifm-color-success: #34d399;
   --ifm-color-danger: #f87171;
-  --ifm-color-warning: #fbbf24;
+  --ifm-color-warning: #f59e0b;
   --ifm-color-info: #a8a29e;
 
   /* Surfaces the light theme gets for free from its paper ground. */
@@ -70,54 +93,98 @@
   --ifm-table-border-color: #44403c;
   --ifm-hr-border-color: #44403c;
   --ifm-menu-color: #a8a29e;
-  --ifm-menu-color-active: #fbbf24;
-  --ifm-menu-color-background-active: rgba(245, 158, 11, 0.14);
+  --ifm-menu-color-active: #ffdf6b;
+  --ifm-menu-color-background-active: rgba(255, 208, 46, 0.14);
   --ifm-menu-color-background-hover: rgba(231, 229, 228, 0.08);
   --ifm-breadcrumb-color-base: #a8a29e;
-  --ifm-breadcrumb-color-active: #fbbf24;
-  --ifm-pagination-nav-color-hover: #fbbf24;
+  --ifm-breadcrumb-color-active: #ffdf6b;
+  --ifm-pagination-nav-color-hover: #ffdf6b;
   --ifm-input-background-color: #292524;
   --ifm-input-color: #e7e5e4;
   --ifm-input-border-color: #44403c;
   --ifm-dropdown-background-color: #292524;
   --ifm-dropdown-link-color: #e7e5e4;
-  --ifm-dropdown-link-hover-background-color: rgba(245, 158, 11, 0.12);
+  --ifm-dropdown-link-hover-background-color: rgba(255, 208, 46, 0.12);
   --ifm-scrollbar-track-background-color: #292524;
   --ifm-scrollbar-thumb-background-color: #57534e;
-  --apollo-hairline: #44403c;
+  /* 3.65:1 on the charcoal ground (was #44403c at 1.70:1). */
+  --apollo-hairline: #78716c;
+  --search-local-input-active-border-color: #ffdf6b;
 
   /* Dracula token colors need their own canvas, not warm charcoal. */
   --prism-background-color: #282a36;
   --ifm-code-background: #292524;
+  /* Inline code on charcoal: #ffe98a on #3a3d4f measures 8.81:1. */
+  --apollo-inline-code-bg: #3a3d4f;
+  --apollo-inline-code-color: #ffe98a;
+  --apollo-inline-code-border: #55586e;
 }
 
-/* Hairline rails instead of boxes (light #e7e5e4 / dark #44403c). */
+/* Hairline rails instead of boxes; the token carries the per-theme
+   value, so no per-theme overrides are needed here. */
 .navbar {
-  border-bottom: 1px solid #e7e5e4;
-}
-
-[data-theme='dark'] .navbar {
-  border-bottom-color: #44403c;
+  border-bottom: 1px solid var(--apollo-hairline);
 }
 
 .theme-code-block {
-  border: 1px solid #e7e5e4;
-  border-radius: 8px;
+  border: 1px solid var(--apollo-hairline);
+  border-radius: var(--ifm-global-radius);
+  /* Elevation under the hairline frame: one tight contact shadow and
+     one soft cast shadow, kept translucent so the paper ground shows
+     through. The border stays (structure), the shadow only lifts. */
+  box-shadow:
+    0 1px 2px color-mix(in srgb, #23231f 7%, transparent),
+    0 12px 28px -18px color-mix(in srgb, var(--ifm-color-primary-darkest) 45%, transparent);
+}
+
+[data-theme='dark'] .theme-code-block {
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 0.4),
+    0 12px 28px -18px rgb(0 0 0 / 0.55);
 }
 
 /* Prism sets its canvas color inline (and Docusaurus redefines
    --prism-background-color from the Prism theme), so pin the canvas to the
    paper/Dracula tokens above explicitly. */
 .theme-code-block pre {
-  background-color: #faf6ef !important;
+  background-color: #fdf6da !important;
+  padding: 1.05rem 1.25rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
+  scrollbar-width: thin;
+  scrollbar-color: var(--apollo-hairline) transparent;
+}
+
+.theme-code-block pre::-webkit-scrollbar {
+  height: 8px;
+}
+
+.theme-code-block pre::-webkit-scrollbar-thumb {
+  background: var(--apollo-hairline);
+  border-radius: 999px;
+}
+
+.theme-code-block ::selection {
+  background: color-mix(in srgb, var(--ifm-color-primary) 55%, transparent);
 }
 
 [data-theme='dark'] .theme-code-block pre {
   background-color: #282a36 !important;
 }
 
-[data-theme='dark'] .theme-code-block {
-  border-color: #44403c;
+/* Inline code in prose: a quiet chip — soft tint ground, ink text,
+   a hairline edge so it reads as code at a glance without shouting
+   like the block canvas. Contrast pairs are token-measured above. */
+.theme-doc-markdown :not(pre) > code {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.85em;
+  font-weight: 500;
+  color: var(--apollo-inline-code-color);
+  background: var(--apollo-inline-code-bg);
+  border: 1px solid var(--apollo-inline-code-border);
+  border-radius: 6px;
+  padding: 0.12em 0.42em;
+  overflow-wrap: anywhere;
 }
 
 /*
@@ -133,6 +200,15 @@
 .theme-code-block .codeBlockTitle {
   padding-inline-end: 6rem;
   overflow-wrap: anywhere;
+  /* Infima's default title-bar ground is a cool gray that fights the
+     paper canvas; pin it to the surface token like the pre block. */
+  background-color: var(--ifm-background-surface-color);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--ifm-font-color-secondary);
+  border-bottom: 1px solid
+    color-mix(in srgb, var(--apollo-hairline) 40%, transparent);
 }
 
 .theme-code-block::after {
@@ -140,14 +216,15 @@
   top: 0.45rem;
   inset-inline-end: 0.6rem;
   font-family: var(--ifm-font-family-monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
   padding: 0.1rem 0.55rem;
   border: 1px solid var(--apollo-hairline);
   border-radius: 999px;
   color: var(--ifm-font-color-secondary);
-  background: var(--ifm-background-color);
+  background: var(--ifm-background-surface-color);
+  box-shadow: 0 1px 2px color-mix(in srgb, #23231f 8%, transparent);
   pointer-events: none;
 }
 
@@ -171,17 +248,17 @@
   content: 'Grammar';
 }
 
-/* The dark-styled footer keeps our ink ground in both modes (the preset
+/* The dark-styled footer keeps our ink ground (the preset
    otherwise substitutes its own blue-gray). */
 .footer,
 .footer--dark {
   /* Infima redefines this variable on .footer--dark itself (slate), so
      pinning only the :root token is not enough; set it here too. */
-  --ifm-footer-background-color: #1c1917;
+  --ifm-footer-background-color: #23231f;
   background-color: var(--ifm-footer-background-color);
 }
 
-/* Callouts: plain paper text with a 4px amber left rule, no tint fills. */
+/* Callouts: plain paper text with a 4px solar-gold left rule, no tint fills. */
 .alert {
   border-radius: 8px;
 }
@@ -189,7 +266,7 @@
 /* The search placeholder is the only visible label in the box, so it must
    stay readable (Infima's default is ~rgb(190,195,201)). */
 .navbar__search-input::placeholder {
-  color: #57534e;
+  color: #5f6252;
   opacity: 1;
 }
 
@@ -201,13 +278,114 @@
  * Homepage (src/pages/index.tsx): direction A, "Interpreter". The hero
  * shows a real Sun scene beside the output `make run` prints for it.
  * Sans headline here only; docs pages keep the serif heading font.
- * Values reuse the theme tokens above (ink #1c1917, amber #92400e /
- * #f59e0b, paper #faf6ef) so both color modes stay on-system.
+ * Values reuse the theme tokens above (ink #23231f, yellow #856400 /
+ * #ffd02e, #f9ca24-tinted paper #fefae9) so the page stays on-system.
  */
 .apollo-home {
   max-width: 72rem;
   margin: 0 auto;
   padding: 0 1.5rem;
+  position: relative;
+  isolation: isolate;
+  /* The sun layers are positioned decorations that can extend past
+     the inline edges (left:70% + 85vw wide on mobile measured 360px
+     scrollWidth at a 320px viewport); clip them to the page box. */
+  overflow-x: clip;
+  /* Sun placement: center, and diameter. The mobile media query
+     below repositions it for the stacked layout. */
+  --sun-x: 58%;
+  --sun-y: 23rem;
+  --sun-size: clamp(24rem, 40vw, 34rem);
+}
+
+/* Sky and halo layer (far): a warm wash gathered around the sun,
+   two faint concentric rings beyond the disc, and a low horizon
+   glow near the bottom of the page. All of it sits behind the
+   disc, the window, and the text, and spans the full homepage
+   rather than stopping at the hero. The mask fades this layer
+   out below the sun, so the rings dissolve before they reach the
+   paths rows and the horizon glow has no hard bottom edge. */
+.apollo-home::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 38%, transparent 60%);
+  mask-image: linear-gradient(to bottom, #000 38%, transparent 60%);
+  background:
+    radial-gradient(
+      circle at var(--sun-x) var(--sun-y),
+      transparent calc(var(--sun-size) / 2 + 20px),
+      color-mix(in srgb, var(--ifm-color-primary) 11%, transparent)
+        calc(var(--sun-size) / 2 + 22px),
+      transparent calc(var(--sun-size) / 2 + 28px),
+      transparent calc(var(--sun-size) / 2 + 56px),
+      color-mix(in srgb, var(--ifm-color-primary) 6%, transparent)
+        calc(var(--sun-size) / 2 + 58px),
+      transparent calc(var(--sun-size) / 2 + 66px)
+    ),
+    radial-gradient(
+      ellipse 75% 30% at var(--sun-x) var(--sun-y),
+      color-mix(in srgb, var(--ifm-color-primary) 15%, transparent) 0%,
+      transparent 70%
+    ),
+    radial-gradient(
+      ellipse 110% 38% at 50% 108%,
+      color-mix(in srgb, var(--ifm-color-primary) 10%, transparent) 0%,
+      transparent 65%
+    );
+}
+
+/* The sun (mid layer): a shaded disc, lit from the upper left,
+   deepening to a darker rim at the lower right. It sits behind
+   the scene window, so the window occludes it and the disc reads
+   as a body in space rather than a shape pasted on the page. The
+   rim dissolves concentrically into the wash (a radial mask, so
+   the fade follows the curve of the disc instead of cutting it
+   in a straight line), leaving the wash and rings to carry the
+   warmth further down. It rises a short way once on load;
+   the global reduced-motion block below disables that. */
+.apollo-home::after {
+  content: "";
+  position: absolute;
+  left: var(--sun-x);
+  top: var(--sun-y);
+  z-index: -1;
+  width: var(--sun-size);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(
+    circle at 35% 32%,
+    var(--ifm-color-primary-lightest) 0%,
+    var(--ifm-color-primary-lighter) 34%,
+    var(--ifm-color-primary-light) 66%,
+    var(--ifm-color-primary) 100%
+  );
+  box-shadow:
+    inset -18px -24px 48px
+      color-mix(in srgb, var(--ifm-color-primary-darkest) 22%, transparent),
+    inset 12px 16px 32px
+      color-mix(in srgb, var(--ifm-color-primary-lightest) 45%, transparent),
+    0 0 90px color-mix(in srgb, var(--ifm-color-primary) 32%, transparent);
+  -webkit-mask-image: radial-gradient(
+    circle at 50% 50%,
+    #000 52%,
+    transparent 72%
+  );
+  mask-image: radial-gradient(circle at 50% 50%, #000 52%, transparent 72%);
+  transform: translate(-50%, -50%);
+  animation: apollo-home-sunrise 1.8s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+}
+
+@keyframes apollo-home-sunrise {
+  from {
+    transform: translate(-50%, -44%);
+  }
+  to {
+    transform: translate(-50%, -50%);
+  }
 }
 
 .apollo-home-hero {
@@ -226,6 +404,53 @@
   letter-spacing: -0.02em;
   margin: 0 0 1rem;
   text-wrap: balance;
+}
+
+/* "Sun" in the hero headline: the solar-gold primary ramp as a gradient
+   clipped to the text, deepening left to right across the gold
+   ramp so it stays readable on the paper ground. */
+.apollo-home-sun {
+  color: var(--ifm-color-primary-darkest);
+}
+
+@supports ((background-clip: text) or (-webkit-background-clip: text)) {
+  .apollo-home-sun {
+    background-image: linear-gradient(
+      100deg,
+      var(--ifm-color-primary) 0%,
+      var(--ifm-color-primary) 48%,
+      var(--ifm-color-primary-dark) 100%
+    );
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    color: transparent;
+  }
+}
+
+/* Light mode: the shared ramp above is now the bright dark-mode ramp,
+   which is 1.40:1 on cream. Pin the headline (large bold text) to the
+   ramp's darkest step (#b07d00, 3.47:1) with a hint of darker at the
+   far edge; dark mode keeps the bright gradient via the next rule. */
+.apollo-home-sun {
+  /* Both stops stay at or darker than #b07d00 (3.47:1 on cream) so
+     every part of the word clears the 3:1 large-text bar; the end
+     stop deepens to #856400 (5.25:1) instead of lightening. */
+  background-image: linear-gradient(
+    100deg,
+    var(--ifm-color-primary-darkest) 0%,
+    var(--ifm-color-primary-darkest) 85%,
+    #856400 100%
+  );
+}
+
+[data-theme='dark'] .apollo-home-sun {
+  background-image: linear-gradient(
+    100deg,
+    var(--ifm-color-primary) 0%,
+    var(--ifm-color-primary) 48%,
+    var(--ifm-color-primary-dark) 100%
+  );
 }
 
 .apollo-home-lede {
@@ -250,8 +475,8 @@
 
 .apollo-home-primary {
   display: inline-block;
-  background: #92400e;
-  color: #fff;
+  background: var(--ifm-color-primary);
+  color: #23231f;
   font-weight: 600;
   text-decoration: none;
   padding: 0.7rem 1.4rem;
@@ -259,28 +484,41 @@
   min-height: 44px;
 }
 
-.apollo-home-primary:hover {
-  color: #fff;
-  text-decoration: none;
-}
-
 [data-theme='dark'] .apollo-home-primary {
-  background: #f59e0b;
+  background: var(--ifm-color-primary);
   color: #1c1917;
 }
 
-[data-theme='dark'] .apollo-home-primary:hover {
-  color: #1c1917;
+/* Hover styling only on hover-capable pointers; on touch these
+   color-only hovers would latch after a tap. */
+@media (hover: hover) {
+  .apollo-home-primary:hover {
+    color: #23231f;
+    text-decoration: none;
+  }
+
+  [data-theme='dark'] .apollo-home-primary:hover {
+    color: #1c1917;
+  }
+
+  .apollo-home-secondary:hover {
+    color: var(--ifm-font-color-base);
+  }
 }
 
 .apollo-home-secondary {
+  /* A text link beside the filled primary needs its own affordance:
+     underline from the font, plus a 44px-tall hit area. */
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 0.25rem;
   font-weight: 600;
   color: var(--ifm-font-color-base);
+  text-decoration: underline;
+  text-decoration-thickness: from-font;
+  text-underline-position: from-font;
   text-underline-offset: 4px;
-}
-
-.apollo-home-secondary:hover {
-  color: var(--ifm-font-color-base);
 }
 
 .apollo-home-figure {
@@ -289,7 +527,7 @@
 }
 
 .apollo-home-window {
-  background: #1c1917;
+  background: #201f1e;
   border-radius: 12px;
   overflow: hidden;
   box-shadow: 0 20px 40px rgba(28, 25, 23, 0.18);
@@ -321,7 +559,7 @@
 }
 
 .apollo-home-dot-on {
-  background: #fbbf24;
+  background: #ffdf6b;
 }
 
 .apollo-home-window-name {
@@ -334,7 +572,7 @@
 .apollo-home-window-lang {
   margin-inline-start: auto;
   font-family: var(--ifm-font-family-monospace);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1.4;
   padding: 0.1rem 0.55rem;
@@ -361,7 +599,7 @@
   border-inline-start-color: #343746;
 }
 
-.apollo-home-pane h2 {
+.apollo-home-pane-title {
   font-family: var(--ifm-font-family-monospace);
   font-size: 0.8rem;
   font-weight: 600;
@@ -377,6 +615,21 @@
   overflow-x: auto;
 }
 
+/* The debug-output pane wraps instead of scrolling sideways: at
+   320px its lines clipped mid-number (300 -> 30) when scrolled. */
+.apollo-home-pane-pre--wrap {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The code panes are keyboard-scrollable regions (tabindex, role,
+   and label are set in index.tsx), so they need a visible focus
+   indicator like every other focusable element on the page. */
+.apollo-home-pane-pre:focus-visible {
+  outline: 2px solid var(--ifm-color-primary-darkest);
+  outline-offset: 3px;
+}
+
 .apollo-home-pane pre code {
   font-family: var(--ifm-font-family-monospace);
   font-size: 0.75rem;
@@ -385,15 +638,15 @@
 }
 
 .apollo-home-window .tok-k {
-  color: #fbbf24;
+  color: #ffdf6b;
 }
 
 .apollo-home-window .tok-s {
-  color: #fcd34d;
+  color: #ffe98a;
 }
 
 .apollo-home-out-log {
-  color: #fcd34d;
+  color: #ffe98a;
 }
 
 .apollo-home-out-dim {
@@ -446,8 +699,10 @@
   color: var(--ifm-font-color-secondary);
 }
 
+/* No top rule here: the sunrise crossing from the hero is the
+   divider between the hero and the paths, and a hairline through
+   the disc would cut it in two. */
 .apollo-home-paths {
-  border-top: 1px solid var(--apollo-hairline);
   padding: 2rem 0 3.5rem;
 }
 
@@ -478,15 +733,22 @@
   border-bottom: 1px solid var(--apollo-hairline);
 }
 
-.apollo-home-row:hover {
-  color: var(--ifm-font-color-base);
-  text-decoration: none;
+@media (hover: hover) {
+  .apollo-home-row:hover {
+    color: var(--ifm-font-color-base);
+    text-decoration: none;
+    background: color-mix(
+      in srgb,
+      var(--ifm-color-primary) 7%,
+      transparent
+    );
+  }
 }
 
 .apollo-home-row:focus-visible,
 .apollo-home-primary:focus-visible,
 .apollo-home-secondary:focus-visible {
-  outline: 2px solid var(--ifm-color-primary);
+  outline: 2px solid var(--ifm-color-primary-darkest);
   outline-offset: 3px;
   border-radius: 4px;
 }
@@ -497,18 +759,36 @@
 
 .apollo-home-row-go {
   font-weight: 600;
-  color: #92400e;
+  color: #856400;
   white-space: nowrap;
 }
 
 [data-theme='dark'] .apollo-home-row-go {
-  color: #fbbf24;
+  color: var(--ifm-color-primary-light);
 }
 
 @media (max-width: 900px) {
   .apollo-home-hero {
     grid-template-columns: minmax(0, 1fr);
     gap: 2rem;
+  }
+
+  /* On the stacked layout the sun sits low, behind the lower part
+     of the scene window, peeking out at its sides and below it,
+     and dissolving before the paths heading. */
+  .apollo-home {
+    --sun-x: 70%;
+    --sun-y: 76rem;
+    --sun-size: min(85vw, 24rem);
+  }
+
+  /* The sky layer fades relative to the taller stacked page: keep
+     it through the sun (low on the page here), then dissolve it
+     before the paths rows at the bottom. The disc keeps the same
+     radial rim fade as desktop. */
+  .apollo-home::before {
+    -webkit-mask-image: linear-gradient(to bottom, #000 78%, transparent 90%);
+    mask-image: linear-gradient(to bottom, #000 78%, transparent 90%);
   }
 
   .apollo-home-copy h1 {
